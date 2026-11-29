@@ -300,20 +300,23 @@ function tehranMinutesNow() {
 
 function parseNaturalReminder(raw: string) {
   const text = normalizeReminderText(raw);
-  const cue = /یادم\s*(?:بنداز|بیار)|(?:به\s*من\s*)?یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره/;
+  const cue = /یادم\s*(?:بنداز|بیار)|(?:برام|برای\s*من|به\s*من)?\s*یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره|(?:آلارم|زنگ|هشدار)(?:\s+(?:بذار|بگذار|تنظیم\s*کن|ثبت\s*کن))?/;
   if (!cue.test(text)) return { handled: false as const };
 
   const numberWords: Record<string, number> = {
     یک: 1, یه: 1, دو: 2, سه: 3, چهار: 4, پنج: 5, شش: 6,
     هفت: 7, هشت: 8, نه: 9, ده: 10, یازده: 11, دوازده: 12,
   };
-  let timeMatch = text.match(/ساعت\s*(\d{1,2})(?:(?:\s*[:٫.]\s*(\d{1,2}))|(?:\s*و\s*(نیم)))?/);
+  // Remove ISO dates before looking for a bare numeric time, so the year/day
+  // can never be mistaken for the reminder hour.
+  const timeSearchText = text.replace(/\b20\d{2}-\d{1,2}-\d{1,2}\b/g, " ");
+  let timeMatch = timeSearchText.match(/(?:ساعت\s*)?(\d{1,2})(?:(?:\s*[:٫.]\s*(\d{1,2}))|(?:\s*و\s*(نیم)))?/);
   let hour = 0, minute = 0;
   if (timeMatch) {
     hour = Number(timeMatch[1]);
     minute = timeMatch[2] ? Number(timeMatch[2]) : timeMatch[3] ? 30 : 0;
   } else {
-    const wordMatch = text.match(/ساعت\s*(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?/);
+    const wordMatch = text.match(/(?:ساعت\s*)?(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?/);
     if (wordMatch) {
       timeMatch = wordMatch as RegExpMatchArray;
       hour = numberWords[wordMatch[1]];
@@ -379,14 +382,18 @@ function parseNaturalReminder(raw: string) {
     date = addTehranDays(nowDate, 1);
   }
 
-  const title = text
+  const quotedLabel = text.match(/(?:برچسب|عنوان)\s*[«"“']([^»"”']{1,100})[»"”']/)?.[1]?.trim();
+  const title = (quotedLabel || text
     .replace(timeMatch[0], " ")
     .replace(datePhrase, " ")
     .replace(/(?:صبح|بامداد|بعد\s*از\s*ظهر|عصر|شب)/g, " ")
+    .replace(/(?:یه|یک)?\s*(?:آلارم|زنگ|هشدار|یادآور|یادآوری)/g, " ")
+    .replace(/(?:برای|با\s*برچسب|عنوان|بذار|بگذار|تنظیم\s*کن|ثبت\s*کن)/g, " ")
     .replace(/لطفاً?|لطفا/g, " ")
     .replace(cue, " ")
     .replace(/[،,!.؟?؛:]/g, " ")
-    .replace(/\s+/g, " ").trim().slice(0, 100);
+    .replace(/[«»"“”']/g, " ")
+    .replace(/\s+/g, " ").trim().slice(0, 100));
   if (!title) return { handled: true as const, error: "عنوان یادآور را هم بنویس؛ مثلاً «فردا ساعت ۵ عصر یادم بنداز کتابم را ببرم»." };
   return { handled: true as const, title, date, time };
 }
@@ -484,17 +491,6 @@ async function handleCallbackQuery(callback: Record<string, unknown>) {
   const data = await readDashboard(userId) as Record<string, unknown>;
   const tasks = Array.isArray(data.tasks) ? data.tasks as Array<Record<string, unknown>> : [];
 
-  const naturalReminder = parseNaturalReminder(text);
-  if (naturalReminder.handled) {
-    if (naturalReminder.error) return await sendMessage(chatId, naturalReminder.error);
-    return await addScheduleItem(
-      userId,
-      data,
-      "reminders",
-      `${naturalReminder.title} | ${naturalReminder.date} | ${naturalReminder.time}`,
-      chatId,
-    );
-  }
   const task = tasks.find((item) => String(item.id) === taskId);
   if (!task) return await sendMessage(chatId, "این کار دیگر در فهرست نیست.");
   if (task.done) return await sendMessage(chatId, "این کار قبلاً تکمیل شده است ✅");
@@ -534,6 +530,18 @@ async function handleMessage(message: Record<string, unknown>) {
   if (!userId) return await sendMessage(chatId, "حسابی به این چت وصل نیست. در LIFEOS اتصال تلگرام را شروع کن.");
   const data = await readDashboard(userId) as Record<string, unknown>;
   const tasks = Array.isArray(data.tasks) ? data.tasks as Array<Record<string, unknown>> : [];
+
+  const naturalReminder = parseNaturalReminder(text);
+  if (naturalReminder.handled) {
+    if (naturalReminder.error) return await sendMessage(chatId, naturalReminder.error);
+    return await addScheduleItem(
+      userId,
+      data,
+      "reminders",
+      `${naturalReminder.title} | ${naturalReminder.date} | ${naturalReminder.time}`,
+      chatId,
+    );
+  }
 
   const replyTo = message.reply_to_message as { text?: string } | undefined;
   if (replyTo?.text === ADD_TASK_PROMPT && !text.startsWith("/") && text.length <= 180) {
