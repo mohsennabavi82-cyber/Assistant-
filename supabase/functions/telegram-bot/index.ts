@@ -145,7 +145,7 @@ const PRIVATE_KEYBOARD = {
 };
 
 const ADD_TASK_PROMPT = "✍️ عنوان کار جدید را بفرست:";
-const ADD_REMINDER_PROMPT = "⏰ یادآور را می‌توانی طبیعی بنویسی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم».\nیا این قالب را بفرست: عنوان | YYYY-MM-DD | HH:MM\nساعت بر اساس زمان تهران است.";
+const ADD_REMINDER_PROMPT = "⏰ یادآور را طبیعی بنویس: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم» یا «۱۱ آذر ساعت ۳ یادم بنداز برم بانک».\nیا این قالب را بفرست: عنوان | YYYY-MM-DD | HH:MM\nساعت بر اساس زمان تهران است؛ ساعت ۱ تا ۶ بدون صبح/عصر، عصر در نظر گرفته می‌شود.";
 const ADD_EVENT_PROMPT = "📌 رویداد را این‌طور بفرست: عنوان | تاریخ (YYYY-MM-DD) | ساعت (HH:MM)";
 const ADD_NOTE_PROMPT = "📝 یادداشت را این‌طور بفرست: عنوان | متن یادداشت";
 const RESEARCH_PROMPT = "🔎 پرسشت را برای تحقیق بفرست:";
@@ -298,6 +298,25 @@ function tehranMinutesNow() {
   return Number(values.hour) * 60 + Number(values.minute);
 }
 
+function persianCalendarParts(iso: string) {
+  const parts = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {
+    timeZone: "Asia/Tehran", year: "numeric", month: "numeric", day: "numeric",
+  }).formatToParts(new Date(iso + "T12:00:00Z"));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return { year: Number(values.year), month: Number(values.month), day: Number(values.day) };
+}
+
+function persianToGregorian(year: number, month: number, day: number) {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const approximate = Date.UTC(year + 621, 2, 20 + Math.round((month - 1) * 30.44) + day - 1);
+  for (let offset = -20; offset <= 20; offset++) {
+    const candidate = new Date(approximate + offset * 86_400_000).toISOString().slice(0, 10);
+    const parts = persianCalendarParts(candidate);
+    if (parts.year === year && parts.month === month && parts.day === day) return candidate;
+  }
+  return null;
+}
+
 function parseNaturalReminder(raw: string) {
   const text = normalizeReminderText(raw);
   const cue = /یادم\s*(?:بنداز|بیار)|(?:برام|برای\s*من|به\s*من)?\s*یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره|(?:آلارم|زنگ|هشدار)(?:\s+(?:بذار|بگذار|تنظیم\s*کن|ثبت\s*کن))?/;
@@ -307,23 +326,33 @@ function parseNaturalReminder(raw: string) {
     یک: 1, یه: 1, دو: 2, سه: 3, چهار: 4, پنج: 5, شش: 6,
     هفت: 7, هشت: 8, نه: 9, ده: 10, یازده: 11, دوازده: 12,
   };
-  // Remove ISO dates before looking for a bare numeric time, so the year/day
-  // can never be mistaken for the reminder hour.
-  const timeSearchText = text.replace(/\b20\d{2}-\d{1,2}-\d{1,2}\b/g, " ");
-  let timeMatch = timeSearchText.match(/(?:ساعت\s*)?(\d{1,2})(?:(?:\s*[:٫.]\s*(\d{1,2}))|(?:\s*و\s*(نیم)))?/);
+  const persianMonths = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+  const monthPattern = persianMonths.join("|");
+  const persianDateMatch = text.match(new RegExp("(\\d{1,2})\\s*(" + monthPattern + ")(?:\\s*(\\d{4}))?|(" + monthPattern + ")\\s*(\\d{1,2})(?:\\s*(\\d{4}))?"));
+  const persianDay = persianDateMatch ? Number(persianDateMatch[1] || persianDateMatch[5]) : 0;
+  const persianMonthName = persianDateMatch?.[2] || persianDateMatch?.[4] || "";
+  const persianMonth = persianMonths.indexOf(persianMonthName) + 1;
+  const persianYearInText = Number(persianDateMatch?.[3] || persianDateMatch?.[6] || 0);
+  const timeSearchText = text
+    .replace(/\b20\d{2}-\d{1,2}-\d{1,2}\b/g, " ")
+    .replace(persianDateMatch?.[0] || "", " ")
+    .replace(/پس\s*فردا|فردا|امروز|امشب/g, " ")
+    .replace(/\d{1,2}\s*روز\s*(?:دیگه|دیگر|بعد)/g, " ");
+  const numberClock = timeSearchText.match(/ساعت\s*(\d{1,2})(?:(?:\s*[:٫.]\s*(\d{1,2}))|(?:\s*و\s*(نیم)))?/);
+  const wordClock = timeSearchText.match(/ساعت\s*(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?/);
+  const bareNumberClock = timeSearchText.match(/(\d{1,2})(?:(?:\s*[:٫.]\s*(\d{1,2}))|(?:\s*و\s*(نیم)))?/);
+  const bareWordClock = timeSearchText.match(/(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?/);
+  let timeMatch = numberClock || wordClock || bareNumberClock || bareWordClock;
+  if (!timeMatch) return { handled: true as const, error: "ساعت را هم بگو؛ مثلاً «۱۱ آذر ساعت ۳ یادم بنداز برم بانک»." };
   let hour = 0, minute = 0;
-  if (timeMatch) {
+  if (numberClock || bareNumberClock) {
+    timeMatch = numberClock ?? bareNumberClock!;
     hour = Number(timeMatch[1]);
     minute = timeMatch[2] ? Number(timeMatch[2]) : timeMatch[3] ? 30 : 0;
   } else {
-    const wordMatch = text.match(/(?:ساعت\s*)?(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?/);
-    if (wordMatch) {
-      timeMatch = wordMatch as RegExpMatchArray;
-      hour = numberWords[wordMatch[1]];
-      minute = wordMatch[2] ? 30 : 0;
-    } else {
-      return { handled: true as const, error: "ساعت را هم بگو؛ مثلاً «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم»." };
-    }
+    timeMatch = wordClock ?? bareWordClock!;
+    hour = numberWords[timeMatch[1]];
+    minute = timeMatch[2] ? 30 : 0;
   }
   if (hour < 1 || hour > 24 || minute < 0 || minute > 59 || (hour === 24 && minute !== 0)) {
     return { handled: true as const, error: "ساعت را درست متوجه نشدم. مثلاً «فردا ساعت ۱۷:۳۰ یادم بنداز…» بنویس." };
@@ -340,7 +369,17 @@ function parseNaturalReminder(raw: string) {
   let datePhrase = "";
   let explicitDate = false;
   const relative = text.match(/پس\s*فردا|فردا|امروز/);
-  if (relative) {
+  if (persianDateMatch) {
+    datePhrase = persianDateMatch[0];
+    explicitDate = true;
+    const currentPersian = persianCalendarParts(todayISO());
+    let targetYear = persianYearInText || currentPersian.year;
+    if (!persianYearInText && (persianMonth < currentPersian.month || (persianMonth === currentPersian.month && persianDay < currentPersian.day))) {
+      targetYear++;
+    }
+    date = persianToGregorian(targetYear, persianMonth, persianDay) || "";
+    if (!date) return { handled: true as const, error: "تاریخ شمسی را متوجه نشدم؛ مثلاً «۱۱ آذر ساعت ۳ یادم بنداز برم بانک»." };
+  } else if (relative) {
     datePhrase = relative[0];
     explicitDate = true;
     date = relative[0] === "امروز" ? todayISO() : addTehranDays(todayISO(), relative[0].startsWith("پس") ? 2 : 1);
@@ -523,7 +562,7 @@ async function handleMessage(message: Record<string, unknown>) {
   }
   if (text === "🏠 داشبورد من") return await sendDashboardButton(chatId);
   if (/^(ℹ️ راهنما|\/help)(?:\s|$)/.test(text)) {
-    return await sendMessage(chatId, "از دکمه‌های پایین برای کارها، یادآورها، یادداشت‌ها، تقویم، رویدادها، تحقیق و گزارش استفاده کن. برای دستیار هم پیام معمولی بفرست.\nیادآور طبیعی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم».\nمیان‌برهای متنی: /task، /done، /remind، /note، /recall، /cal، /event، /research، /report");
+    return await sendMessage(chatId, "از دکمه‌های پایین برای کارها، یادآورها، یادداشت‌ها، تقویم، رویدادها، تحقیق و گزارش استفاده کن. برای دستیار هم پیام معمولی بفرست.\nیادآور طبیعی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم» یا «۱۱ آذر ساعت ۳ یادم بنداز برم بانک».\nمیان‌برهای متنی: /task، /done، /remind، /note، /recall، /cal، /event، /research، /report");
   }
 
   const userId = await userForChat(chatId);
