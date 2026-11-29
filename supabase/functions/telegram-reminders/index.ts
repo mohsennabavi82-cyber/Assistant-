@@ -1,8 +1,6 @@
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
-const DEFAULT_TIME_ZONE = "Asia/Tehran";
-
 type Reminder = {
   id?: string | number;
   title?: string;
@@ -47,29 +45,6 @@ async function validateCronToken(token: string) {
   return (await response.json()) === true;
 }
 
-function getLocalParts(timeZone: string) {
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-  const parts = Object.fromEntries(formatter.formatToParts(new Date()).map((part) => [part.type, part.value]));
-  return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
-    minute: Number(parts.hour) * 60 + Number(parts.minute),
-  };
-}
-
-function validTimeZone(value: unknown) {
-  const timezone = String(value || DEFAULT_TIME_ZONE);
-  try { new Intl.DateTimeFormat("en", { timeZone: timezone }); return timezone; }
-  catch { return DEFAULT_TIME_ZONE; }
-}
-
 function localDateFor(timestamp: unknown, timeZone: string) {
   const date = new Date(Number(timestamp));
   if (!Number.isFinite(date.getTime())) return "";
@@ -78,17 +53,6 @@ function localDateFor(timestamp: unknown, timeZone: string) {
   }).formatToParts(date);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
-}
-
-function accountTimeZone(data: Record<string, any>) {
-  const saved = data?.settings?.timezone || data?.timezone;
-  if (saved) return validTimeZone(saved);
-  for (const key of ["reminders", "events"]) {
-    const items = Array.isArray(data?.[key]) ? data[key] : [];
-    const item = items.find((entry: Reminder) => entry?.timezone);
-    if (item?.timezone) return validTimeZone(item.timezone);
-  }
-  return DEFAULT_TIME_ZONE;
 }
 
 function jalaliDate(date: string, timezone: string) {
@@ -129,25 +93,28 @@ function eveningSummary(data: Record<string, any>, date: string, timezone: strin
   return lines.join("\n");
 }
 
-function isDue(reminder: Reminder) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(reminder.date ?? ""))) return false;
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(reminder.time ?? ""))) return false;
-  let timezone = String(reminder.timezone || DEFAULT_TIME_ZONE);
-  let local;
-  try {
-    local = getLocalParts(timezone);
-  } catch {
-    timezone = DEFAULT_TIME_ZONE;
-    local = getLocalParts(timezone);
-  }
-  if (reminder.date !== local.date) return false;
-  const [hour, minute] = String(reminder.time).split(":").map(Number);
-  const minutesLate = local.minute - (hour * 60 + minute);
-  // A short grace window tolerates a slightly delayed cron invocation.
-  return minutesLate >= 0 && minutesLate <= 3;
-}
-
 type DeliveryKind = "reminder" | "event" | "morning" | "evening";
+
+type DueNotification = {
+  user_id: string;
+  chat_id: number;
+  kind: "reminder" | "event";
+  item_id: string;
+  title: string;
+  reminder_date: string;
+  reminder_time: string;
+  timezone: string;
+};
+
+type DueDigest = {
+  user_id: string;
+  chat_id: number;
+  data: Record<string, any>;
+  kind: "morning" | "evening";
+  reminder_date: string;
+  reminder_time: string;
+  timezone: string;
+};
 
 async function claim(userId: string, reminder: Reminder, kind: DeliveryKind, timezone: string) {
   return await db("rpc/claim_lifeos_reminder_delivery", {
@@ -209,64 +176,48 @@ Deno.serve(async (req: Request) => {
   if (!token || !(await validateCronToken(token))) return json({ error: "Unauthorized" }, 401);
 
   try {
-    const [rows, links] = await Promise.all([
-      db("lifeos_dashboard_data?select=user_id,data"),
-      db("lifeos_telegram_links?select=user_id,chat_id&chat_id=not.is.null"),
+    const now = new Date().toISOString();
+    const [notifications, digests] = await Promise.all([
+      db("rpc/get_due_lifeos_notifications", { method: "POST", body: JSON.stringify({ p_now: now }) }) as Promise<DueNotification[]>,
+      db("rpc/get_due_lifeos_digests", { method: "POST", body: JSON.stringify({ p_now: now }) }) as Promise<DueDigest[]>,
     ]);
-    const chatByUser = new Map<string, number>(
-      (links ?? []).filter((link: { user_id: string; chat_id: number | null }) => link.chat_id != null)
-        .map((link: { user_id: string; chat_id: number }) => [link.user_id, link.chat_id]),
-    );
 
     let sent = 0;
     let failed = 0;
-    for (const row of rows ?? []) {
-      const chatId = chatByUser.get(row.user_id);
-      if (!chatId) continue;
-      const lists: Array<{ kind: "reminder" | "event"; key: "reminders" | "events" }> = [
-        { kind: "reminder", key: "reminders" },
-        { kind: "event", key: "events" },
-      ];
-      for (const list of lists) {
-        const items: Reminder[] = Array.isArray(row.data?.[list.key]) ? row.data[list.key] : [];
-        for (const item of items) {
-          if (item.id == null || !isDue(item)) continue;
-          let timezone = String(item.timezone || DEFAULT_TIME_ZONE);
-          try { new Intl.DateTimeFormat("en", { timeZone: timezone }); }
-          catch { timezone = DEFAULT_TIME_ZONE; }
-          if (!(await claim(row.user_id, item, list.kind, timezone))) continue;
-          try {
-            await sendTelegram(chatId, item, list.kind);
-            await mark(row.user_id, item, list.kind, timezone, "sent");
-            sent++;
-          } catch (error) {
-            failed++;
-            try { await mark(row.user_id, item, list.kind, timezone, "failed", error instanceof Error ? error.message : String(error)); }
-            catch (markError) { console.error("Could not update reminder delivery status", String(markError)); }
-          }
-        }
+    for (const due of notifications ?? []) {
+      const reminder: Reminder = {
+        id: due.item_id, title: due.title, date: due.reminder_date,
+        time: due.reminder_time, timezone: due.timezone,
+      };
+      if (!(await claim(due.user_id, reminder, due.kind, due.timezone))) continue;
+      try {
+        await sendTelegram(due.chat_id, reminder, due.kind);
+        await mark(due.user_id, reminder, due.kind, due.timezone, "sent");
+        sent++;
+      } catch (error) {
+        failed++;
+        try { await mark(due.user_id, reminder, due.kind, due.timezone, "failed", error instanceof Error ? error.message : String(error)); }
+        catch (markError) { console.error("Could not update reminder delivery status", String(markError)); }
       }
+    }
 
-      const timezone = accountTimeZone(row.data ?? {});
-      const local = getLocalParts(timezone);
-      const digests = [
-        { kind: "morning" as const, time: "08:00", build: morningPlan },
-        { kind: "evening" as const, time: "21:00", build: eveningSummary },
-      ];
-      for (const digest of digests) {
-        const item: Reminder = { id: local.date, date: local.date, time: digest.time, timezone };
-        if (!isDue(item)) continue;
-        if (!(await claim(row.user_id, item, digest.kind, timezone))) continue;
-        try {
-          item.title = digest.build(row.data ?? {}, local.date, timezone);
-          await sendTelegram(chatId, item, digest.kind);
-          await mark(row.user_id, item, digest.kind, timezone, "sent");
-          sent++;
-        } catch (error) {
-          failed++;
-          try { await mark(row.user_id, item, digest.kind, timezone, "failed", error instanceof Error ? error.message : String(error)); }
-          catch (markError) { console.error("Could not update daily digest status", String(markError)); }
-        }
+    for (const due of digests ?? []) {
+      const item: Reminder = {
+        id: due.reminder_date, date: due.reminder_date,
+        time: due.reminder_time, timezone: due.timezone,
+      };
+      if (!(await claim(due.user_id, item, due.kind, due.timezone))) continue;
+      try {
+        item.title = due.kind === "morning"
+          ? morningPlan(due.data ?? {}, due.reminder_date, due.timezone)
+          : eveningSummary(due.data ?? {}, due.reminder_date, due.timezone);
+        await sendTelegram(due.chat_id, item, due.kind);
+        await mark(due.user_id, item, due.kind, due.timezone, "sent");
+        sent++;
+      } catch (error) {
+        failed++;
+        try { await mark(due.user_id, item, due.kind, due.timezone, "failed", error instanceof Error ? error.message : String(error)); }
+        catch (markError) { console.error("Could not update daily digest status", String(markError)); }
       }
     }
     return json({ ok: true, sent, failed });
