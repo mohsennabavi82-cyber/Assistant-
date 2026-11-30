@@ -87,10 +87,7 @@ Deno.serve(async (req: Request) => {
       .filter((item: any) => typeof item?.url === "string" && /^https?:\/\//i.test(item.url))
       .filter((item: any) => !seen.has(item.url) && Boolean(seen.add(item.url)))
       .map((item: any) => ({ title: String(item.title || item.url).slice(0, 180), url: item.url as string }));
-    const sourceList = sources.length
-      ? "\n\nمنابع وب:\n" + sources.map((source: { title: string; url: string }) => source.title + " — " + source.url).join("\n")
-      : "";
-    return response({ answer: answer.trim() + sourceList, sources, model: result.model ?? "openrouter/free" }, 200, origin);
+    return response({ answer: answer.trim(), sources, model: result.model ?? "openrouter/free" }, 200, origin);
   } catch (error) {
     console.error("OpenRouter function failed", String(error));
     return response({ error: "در پردازش پرسش خطایی رخ داد." }, 500, origin);
