@@ -1,0 +1,10 @@
+project_id = "yjvrxgvvixqgazuvvhxy"
+
+[functions.telegram-bot]
+verify_jwt = false
+
+[functions.lifeos-ai]
+verify_jwt = true
+[functions.telegram-reminders]
+verify_jwt = false
+
