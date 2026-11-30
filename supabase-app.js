@@ -58,8 +58,10 @@ window.connectLifeosTelegram = async () => {
   }
 };
 
-window.askOpenRouter = async (prompt) => {
-  const { data, error } = await supabase.functions.invoke("lifeos-ai", { body: { prompt } });
+window.askOpenRouter = async (prompt, options = {}) => {
+  const { data, error } = await supabase.functions.invoke("lifeos-ai", {
+    body: { prompt, webSearch: options.webSearch === true },
+  });
   if (error || data?.error) throw new Error(data?.error || error?.message || "ارتباط با OpenRouter برقرار نشد.");
   return data.answer;
 };
@@ -170,3 +172,4 @@ form.addEventListener("submit", async (event) => {
 });
 
 supabase.auth.onAuthStateChange((_event, session) => { void loadUser(session?.user || null); });
+
