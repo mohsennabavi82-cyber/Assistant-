@@ -716,7 +716,7 @@ async function loadSmartSuggestion(){
 }
 function researchPage(){
   return head('دستیار هوشمند','پرسش‌ها و پاسخ‌های هوشمند')+
-  `<div class="card deco"><form id="researchForm" class="form-grid"><label>سؤال تحقیق<textarea id="researchQuestion" rows="4" maxlength="300" placeholder="مثلاً: روش‌های ساده برای برنامه‌ریزی هفتگی چیست؟"></textarea></label><div class="form-actions"><button class="btn btn-primary">${ic('search',16)}ثبت درخواست</button></div></form><div id="researchResult"></div></div>
+  `<div class="card deco"><form id="researchForm" class="form-grid"><label>سؤال تحقیق<textarea id="researchQuestion" rows="4" maxlength="300" placeholder="مثلاً: تازه‌ترین روش‌های مدیریت زمان چیست؟"></textarea></label><p class="note-small">برای هر درخواست حداکثر یک جست‌وجوی وب انجام می‌شود. هزینهٔ Exa در OpenRouter حدود ۰٫۰۰۷ دلار برای هر جست‌وجوی انجام‌شده است و از اعتبار OpenRouter کم می‌شود.</p><div class="form-actions"><button class="btn btn-primary">${ic('search',16)}جست‌وجو و پاسخ</button></div></form><div id="researchResult"></div></div>
   <div class="card" style="margin-top:16px"><div class="card-head"><h3>${ic('link',18)}اتصال ربات تلگرام</h3></div><p class="note-small">حساب LIFEOS را امن و موقت به چت تلگرام خود پیوند بده. سپس ربات می‌تواند کارها را با داده‌های همین حساب همگام کند.</p><button class="btn btn-primary" type="button" onclick="window.connectLifeosTelegram?.()">اتصال به @MassistantNbot</button><div id="telegramStatus" style="margin-top:12px"></div><div class="command-box" style="margin-top:14px">بعد از پیوند: <span>/tasks</span>، <span>/add متن کار</span>، <span>/done شناسه</span>، <span>/report</span></div></div>`;
 }
 function settingsPage(){
@@ -809,7 +809,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='researchForm'){
     e.preventDefault();const q=document.getElementById('researchQuestion').value.trim(),out=document.getElementById('researchResult');if(!q)return;
     out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('spark',15)}در حال دریافت پاسخ…</div><p>پرسش متنی به OpenRouter فرستاده می‌شود.</p></div>`;
-    window.askOpenRouter(q).then(answer=>{out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('spark',15)}پاسخ LIFEOS</div><p style="white-space:pre-wrap">${esc(answer)}</p></div>`}).catch(err=>{out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('alert',15)}اتصال برقرار نشد</div><p>${esc(err.message)}</p></div>`});
+    window.askOpenRouter(q,{webSearch:true}).then(answer=>{out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('spark',15)}پاسخ LIFEOS</div><p style="white-space:pre-wrap">${esc(answer)}</p></div>`}).catch(err=>{out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('alert',15)}اتصال برقرار نشد</div><p>${esc(err.message)}</p></div>`});
   }
 });
 
