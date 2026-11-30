@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -33,11 +33,19 @@ jobs:
           gradle-version: '8.9'
       - name: Build installable APK
         run: gradle --no-daemon -p android assembleDebug
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: LIFEOS-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-
+      - name: Publish stable APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: LIFEOS Latest APK
+          target_commitish: main
+          body: Automatically updated latest LIFEOS Android APK.
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
