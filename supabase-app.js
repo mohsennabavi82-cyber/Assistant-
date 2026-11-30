@@ -63,7 +63,7 @@ window.askOpenRouter = async (prompt, options = {}) => {
     body: { prompt, webSearch: options.webSearch === true },
   });
   if (error || data?.error) throw new Error(data?.error || error?.message || "ارتباط با OpenRouter برقرار نشد.");
-  return data.answer;
+  return { answer: data.answer, sources: Array.isArray(data.sources) ? data.sources : [] };
 };
 
 window.persistLifeosCloud = (dashboardData) => {
