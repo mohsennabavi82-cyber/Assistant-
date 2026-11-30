@@ -526,7 +526,7 @@ function dashboard(){
   const late=data.tasks.filter(t=>!t.done&&t.date&&t.date<T).length;
   const C=339.292,off=(C*(1-pct/100)).toFixed(2);
   const todayTasks=data.tasks.filter(t=>t.date===T);
-  const extra=[...data.events.filter(e=>e.date===T).map(e=>({k:'ev',id:e.id,t:e.title,time:e.time})),...data.reminders.filter(r=>r.date===T).map(r=>({k:'rm',t:r.title,time:r.time}))].sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+  const extra=[...data.events.filter(e=>e.date===T).map(e=>({k:'ev',id:e.id,t:e.title,time:e.time})),...data.reminders.filter(r=>r.date===T).map(r=>({k:'rm',id:r.id,t:r.title,time:r.time}))].sort((a,b)=>(a.time||'').localeCompare(b.time||''));
   const rows=todayTasks.slice(0,4).map(t=>taskRow(t)).join('')+extra.slice(0,Math.max(0,5-Math.min(4,todayTasks.length))).map(x=>`<div class="task-row"><span class="time-chip">${ic(x.k==='ev'?'calendar':'bell',17)}</span><div class="task-copy"><b>${esc(x.t)}</b><small>${x.k==='ev'?'رویداد':'یادآور'}</small></div><span class="time-txt">${esc(faNumStr(x.time))}</span></div>`).join('');
   const ACT={done:['check','teal'],task:['tasks','blue'],reminder:['bell',''],note:['note','amber'],event:['calendar','cyan']};
   const acts=data.activity.slice(0,5).map(a=>{const [i,c]=ACT[a.type]||['spark',''];return `<div class="act"><span class="act-ic ${c}">${ic(i,16)}</span><div><b>${esc(a.text)}</b><small>${ago(a.ts)}</small></div></div>`}).join('')||'<div class="empty">هنوز فعالیتی ثبت نشده.</div>';
@@ -594,7 +594,7 @@ function notesRender(){
   const ns=data.notes.filter(n=>!q||(n.title+n.body).toLowerCase().includes(q));
   document.getElementById('noteGrid').innerHTML=ns.map((n,i)=>`<article class="card note-card n${i%4+1}"><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><div class="note-foot"><span>${fmtDate(n.date)}</span><button class="icon-ghost" data-del-note="${n.id}" aria-label="حذف یادداشت">${ic('trash',16)}</button></div></article>`).join('')||'<div class="card empty" style="grid-column:1/-1">یادداشتی نیست؛ اولین یادداشتت را ثبت کن.</div>';
 }
-const dayItems=ds=>[...data.events.filter(e=>e.date===ds).map(e=>({k:'ev',id:e.id,t:e.title,time:e.time})),...data.reminders.filter(r=>r.date===ds).map(r=>({k:'rm',t:r.title,time:r.time})),...data.tasks.filter(t=>t.date===ds).map(t=>({k:'task',t:t.title,time:'',done:t.done,pr:t.priority}))].sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
+const dayItems=ds=>[...data.events.filter(e=>e.date===ds).map(e=>({k:'ev',id:e.id,t:e.title,time:e.time})),...data.reminders.filter(r=>r.date===ds).map(r=>({k:'rm',id:r.id,t:r.title,time:r.time})),...data.tasks.filter(t=>t.date===ds).map(t=>({k:'task',t:t.title,time:'',done:t.done,pr:t.priority}))].sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
 function calendarPage(){
   const T=today(),{first,len,start}=monthInfo();
   let cells=DAYS.map(n=>`<div class="cal-dn">${n}</div>`).join('')+'<div></div>'.repeat(start);
@@ -608,7 +608,7 @@ function calendarPage(){
   return head('تقویم زندگی','برنامه‌ها، یادآورها و رویدادها',addBtn('event','رویداد جدید',selDay))+
   `<div class="cal-layout"><div class="card">${calNav()}<div class="big-grid">${cells}</div></div>
   <div class="card"><div class="card-head"><h3>${ic('calendar',18)}${fmtDate(selDay)}${selDay===T?' · امروز':''}</h3></div>
-    ${items.map(x=>`<div class="day-item"><div class="task-copy"><b ${x.done?'style="text-decoration:line-through;opacity:.6"':''}>${esc(x.t)}</b><small>${x.time?faNumStr(x.time):'تمام روز'}</small></div><span class="tag ${KL[x.k][1]}">${KL[x.k][0]}</span>${x.k==='ev'?`<button class="icon-ghost" data-edit-event="${x.id}" aria-label="ویرایش رویداد">${ic('edit',16)}</button><button class="icon-ghost" data-del-event="${x.id}" aria-label="حذف رویداد">${ic('trash',16)}</button>`:''}</div>`).join('')||'<div class="empty">برنامه‌ای برای این روز ثبت نشده.</div>'}
+    ${items.map(x=>`<div class="day-item"><div class="task-copy"><b ${x.done?'style="text-decoration:line-through;opacity:.6"':''}>${esc(x.t)}</b><small>${x.time?faNumStr(x.time):'تمام روز'}</small></div><span class="tag ${KL[x.k][1]}">${KL[x.k][0]}</span>${x.k==='ev'?`<button class="icon-ghost" data-edit-event="${x.id}" aria-label="ویرایش رویداد">${ic('edit',16)}</button><button class="icon-ghost" data-del-event="${x.id}" aria-label="حذف رویداد">${ic('trash',16)}</button>`:x.k==='rm'?`<button class="icon-ghost" data-edit-reminder="${x.id}" aria-label="ویرایش یادآور">${ic('edit',16)}</button><button class="icon-ghost" data-del-reminder="${x.id}" aria-label="حذف یادآور">${ic('trash',16)}</button>`:''}</div>`).join('')||'<div class="empty">برنامه‌ای برای این روز ثبت نشده.</div>'}
     <div class="side-title">رویدادهای پیش رو</div>
     ${up.map(e=>`<div class="day-item"><span class="time-txt">${faNumStr(e.time)}</span><div class="task-copy"><b>${esc(e.title)}</b><small>${fmtDate(e.date)}</small></div></div>`).join('')||'<div class="empty">رویدادی در پیش نیست.</div>'}
   </div></div>`;
@@ -741,11 +741,11 @@ function refreshBell(){const n=data.reminders.filter(r=>r.date===today()).length
 
 /* ---------- modal ---------- */
 function modal(type,date,editId){
-  const d=date||today(),editing=type==='event'&&editId!=null?data.events.find(x=>String(x.id)===String(editId)):null;let title='',fields='';
+  const d=date||today(),editing=editId==null?null:(type==='event'?data.events:data.reminders).find(x=>String(x.id)===String(editId));let title='',fields='';
   if(type==='task'){title='افزودن وظیفه';fields=`<label>عنوان وظیفه<input class="field" name="title" required maxlength="100" placeholder="مثلاً تماس با…"></label><div class="two">${jalaliDateField('date','موعد شمسی',d)}<label>اولویت<select name="priority"><option value="mid">معمولی</option><option value="high">مهم</option><option value="low">کم</option></select></label></div>`}
   else if(type==='note'){title='یادداشت جدید';fields=`<label>عنوان<input class="field" name="title" required maxlength="80" placeholder="عنوان یادداشت"></label><label>متن<textarea name="body" rows="4" required placeholder="آنچه می‌خواهی به خاطر بسپاری…"></textarea></label>`}
   else if(type==='event'){title=editing?'ویرایش رویداد':'رویداد جدید';fields=`<label>عنوان رویداد<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="مثلاً جلسه یا قرار"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}<label>زمان<input class="field" name="time" type="time" value="${esc(editing?.time||'09:00')}"></label></div>`}
-  else{title='یادآور جدید';fields=`<label>عنوان یادآور<input class="field" name="title" required maxlength="100" placeholder="یادآوری برای…"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',d)}<label>زمان<input class="field" name="time" type="time" value="09:00"></label></div>`}
+  else{title=editing?'ویرایش یادآور':'یادآور جدید';fields=`<label>عنوان یادآور<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="یادآوری برای…"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}<label>زمان<input class="field" name="time" type="time" value="${esc(editing?.time||'09:00')}"></label></div>`}
   const dlg=document.getElementById('modal');
   document.getElementById('modalContent').innerHTML=`<form id="entryForm"><h2>${title}</h2><div class="form-grid">${fields}</div><div class="form-actions"><button class="btn btn-primary">ذخیره</button><button type="button" class="btn btn-ghost" id="cancelModal">انصراف</button></div></form>`;
   dlg.showModal();
@@ -755,7 +755,7 @@ function modal(type,date,editId){
     if(type==='task'){data.tasks.unshift({id,title:ti,date:v.date,priority:v.priority,done:false});log('task','کار جدید: '+ti)}
     if(type==='note'){data.notes.unshift({id,title:ti,body:v.body.trim(),date:today()});log('note','یادداشت جدید: '+ti)}
     if(type==='event'){if(editing){Object.assign(editing,{title:ti,date:v.date,time:v.time});log('event','ویرایش رویداد: '+ti)}else{data.events.push({id,title:ti,date:v.date,time:v.time,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Tehran'});log('event','رویداد جدید: '+ti)}}
-    if(type==='reminder'){data.reminders.push({id,title:ti,date:v.date,time:v.time,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Tehran'});log('reminder','یادآور جدید: '+ti)}
+    if(type==='reminder'){if(editing){Object.assign(editing,{title:ti,date:v.date,time:v.time});log('reminder','ویرایش یادآور: '+ti)}else{data.reminders.push({id,title:ti,date:v.date,time:v.time,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Tehran'});log('reminder','یادآور جدید: '+ti)}}
     save();dlg.close();render();toast('ذخیره شد');
   };
 }
@@ -773,6 +773,8 @@ document.addEventListener('click',e=>{
   if(el=c('[data-add]')){modal(el.dataset.add,el.dataset.date);return}
   if(el=c('[data-edit-event]')){modal('event',null,el.dataset.editEvent);return}
   if(el=c('[data-del-event]')){const id=el.dataset.delEvent;data.events=data.events.filter(ev=>String(ev.id)!==String(id));save();render();toast('رویداد حذف شد');return}
+  if(el=c('[data-edit-reminder]')){modal('reminder',null,el.dataset.editReminder);return}
+  if(el=c('[data-del-reminder]')){const id=el.dataset.delReminder;data.reminders=data.reminders.filter(r=>String(r.id)!==String(id));save();render();toast('یادآور حذف شد');return}
   if(c('[data-go-search]')){const s=document.getElementById('globalSearch');window.scrollTo({top:0,behavior:'smooth'});s.focus();return}
   if(el=c('[data-del-task]')){const t=data.tasks.find(x=>String(x.id)===el.dataset.delTask);data.tasks=data.tasks.filter(x=>String(x.id)!==el.dataset.delTask);save();render();toast('وظیفه حذف شد');return}
   if(el=c('[data-del-note]')){data.notes=data.notes.filter(n=>String(n.id)!==el.dataset.delNote);save();notesRender();toast('یادداشت حذف شد');return}
