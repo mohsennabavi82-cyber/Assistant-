@@ -148,7 +148,7 @@ const ADD_TASK_PROMPT = "✍️ عنوان کار جدید را بفرست:";
 const ADD_REMINDER_PROMPT = "⏰ یادآور را طبیعی بنویس: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم» یا «۱۱ آذر ساعت ۳ یادم بنداز برم بانک».\nیا این قالب را بفرست: عنوان | YYYY-MM-DD | HH:MM\nساعت بر اساس زمان تهران است؛ ساعت ۱ تا ۶ بدون صبح/عصر، عصر در نظر گرفته می‌شود.";
 const ADD_EVENT_PROMPT = "📌 رویداد را این‌طور بفرست: عنوان | تاریخ (YYYY-MM-DD) | ساعت (HH:MM)";
 const ADD_NOTE_PROMPT = "📝 یادداشت را این‌طور بفرست: عنوان | متن یادداشت";
-const RESEARCH_PROMPT = "🔎 پرسشت را برای تحقیق بفرست:";
+const RESEARCH_PROMPT = "🔎 پرسشت را برای جست‌وجوی زنده بفرست؛ برای هر درخواست حداکثر یک جست‌وجو انجام می‌شود. هزینهٔ Exa در OpenRouter حدود ۰٫۰۰۷ دلار برای هر جست‌وجوی انجام‌شده است و از اعتبار OpenRouter کم می‌شود:";
 
 async function sendMessage(chatId: number, text: string, extra: Record<string, unknown> = {}) {
   await telegram("sendMessage", {
@@ -179,9 +179,34 @@ async function sendDashboardButton(chatId: number) {
   });
 }
 
-async function answerWithOpenRouter(prompt: string) {
+async function answerWithOpenRouter(prompt: string, forceWebSearch = false) {
   const apiKey = Deno.env.get("OPENROUTER_API_KEY");
   if (!apiKey) return "پاسخ هوشمند هنوز تنظیم نشده است. کلید OpenRouter را در Supabase Secrets اضافه کن.";
+  const webSearch = forceWebSearch || /امروز|الان|فعلی|جدیدترین|آخرین|اخبار|قیمت|آب.?و.?هوا|وضعیت|جست.?وجو|سرچ|تحقیق|هفته.?ی جاری|current|latest|today|news|price|weather|search|research/i.test(prompt);
+  const requestBody: Record<string, unknown> = {
+    model: "openrouter/free",
+    max_tokens: 500,
+    temperature: 0.4,
+    messages: [
+      {
+        role: "system",
+        content: webSearch
+          ? "تو دستیار LIFEOS هستی. پاسخ را به فارسی روان، مفید و متناسب با سن نوجوان بده. از محتوای بزرگسالانه و راهنمایی خطرناک پرهیز کن. برای اطلاعات روز یا درخواست تحقیق حتماً از openrouter:web_search استفاده کن و منابع را با نشانی لینک‌شان ذکر کن. اطلاعات داشبورد یا اطلاعات شخصی کاربر را درخواست نکن."
+          : "تو دستیار LIFEOS هستی. پاسخ را به فارسی روان، مفید و متناسب با سن نوجوان بده. از محتوای بزرگسالانه و راهنمایی خطرناک پرهیز کن. اطلاعات داشبورد یا اطلاعات شخصی کاربر را درخواست نکن. اگر پرسش به اطلاعات روز نیاز دارد، بگو از دکمه /research برای جست‌وجوی وب استفاده کند.",
+      },
+      { role: "user", content: prompt.slice(0, 1200) },
+    ],
+  };
+  if (webSearch) {
+    requestBody.tools = [{
+      type: "openrouter:web_search",
+      parameters: {
+        engine: "exa", mode: "fast", max_results: 3,
+        max_total_results: 3, max_uses: 1, search_context_size: "low",
+      },
+    }];
+    requestBody.max_tool_calls = 1;
+  }
   const upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -190,23 +215,25 @@ async function answerWithOpenRouter(prompt: string) {
       "HTTP-Referer": "https://mohsennabavi82-cyber.github.io/Assistant-/",
       "X-Title": "LIFEOS Telegram",
     },
-    body: JSON.stringify({
-      model: "openrouter/free",
-      max_tokens: 500,
-      temperature: 0.4,
-      messages: [
-        { role: "system", content: "تو دستیار LIFEOS هستی. پاسخ را به فارسی روان، مفید و متناسب با سن نوجوان بده. از محتوای بزرگسالانه و راهنمایی خطرناک پرهیز کن. اطلاعات داشبورد یا اطلاعات شخصی کاربر را درخواست نکن." },
-        { role: "user", content: prompt.slice(0, 1200) },
-      ],
-    }),
+    body: JSON.stringify(requestBody),
   });
   if (!upstream.ok) {
     console.error("OpenRouter Telegram request failed", upstream.status);
     return upstream.status === 429 ? "سهمیهٔ رایگان فعلاً پر شده؛ کمی بعد دوباره امتحان کن." : "فعلاً نتونستم پاسخ بگیرم؛ دوباره امتحان کن.";
   }
   const result = await upstream.json();
-  const answer = result?.choices?.[0]?.message?.content;
-  return typeof answer === "string" && answer.trim() ? answer.trim().slice(0, 3900) : "مدل فعلاً پاسخ متنی نداد؛ دوباره امتحان کن.";
+  const message = result?.choices?.[0]?.message;
+  const answer = message?.content;
+  if (typeof answer !== "string" || !answer.trim()) return "مدل فعلاً پاسخ متنی نداد؛ دوباره امتحان کن.";
+  const seen = new Set<string>();
+  const sources = (Array.isArray(message.annotations) ? message.annotations : [])
+    .filter((item: any) => item?.type === "url_citation" || item?.url_citation)
+    .map((item: any) => item?.url_citation ?? item)
+    .filter((item: any) => typeof item?.url === "string" && /^https?:\/\//i.test(item.url))
+    .filter((item: any) => !seen.has(item.url) && Boolean(seen.add(item.url)))
+    .map((item: any) => item.url as string);
+  const sourceList = sources.length ? "\n\nمنابع:\n" + sources.join("\n") : "";
+  return (answer.trim() + sourceList).slice(0, 3900);
 }
 
 function cleanCommand(text: string) {
@@ -562,7 +589,7 @@ async function handleMessage(message: Record<string, unknown>) {
   }
   if (text === "🏠 داشبورد من") return await sendDashboardButton(chatId);
   if (/^(ℹ️ راهنما|\/help)(?:\s|$)/.test(text)) {
-    return await sendMessage(chatId, "از دکمه‌های پایین برای کارها، یادآورها، یادداشت‌ها، تقویم، رویدادها، تحقیق و گزارش استفاده کن. برای دستیار هم پیام معمولی بفرست.\nیادآور طبیعی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم» یا «۱۱ آذر ساعت ۳ یادم بنداز برم بانک».\nمیان‌برهای متنی: /task، /done، /remind، /note، /recall، /cal، /event، /research، /report");
+    return await sendMessage(chatId, "از دکمه‌های پایین برای کارها، یادآورها، یادداشت‌ها، تقویم، رویدادها، تحقیق وب و گزارش استفاده کن. برای دستیار هم پیام معمولی بفرست.\nپرسش‌های روز ممکن است جست‌وجوی زنده کنند؛ هر جست‌وجوی انجام‌شده حدود ۰٫۰۰۷ دلار از اعتبار OpenRouter کم می‌کند.\nیادآور طبیعی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم» یا «۱۱ آذر ساعت ۳ یادم بنداز برم بانک».\nمیان‌برهای متنی: /task، /done، /remind، /note، /recall، /cal، /event، /research، /report");
   }
 
   const userId = await userForChat(chatId);
@@ -589,7 +616,7 @@ async function handleMessage(message: Record<string, unknown>) {
   if (replyTo?.text === ADD_REMINDER_PROMPT) return await addScheduleItem(userId, data, "reminders", text, chatId);
   if (replyTo?.text === ADD_EVENT_PROMPT) return await addScheduleItem(userId, data, "events", text, chatId);
   if (replyTo?.text === ADD_NOTE_PROMPT) return await addNote(userId, data, text, chatId);
-  if (replyTo?.text === RESEARCH_PROMPT) return await sendMessage(chatId, await answerWithOpenRouter(text));
+  if (replyTo?.text === RESEARCH_PROMPT) return await sendMessage(chatId, await answerWithOpenRouter(text, true));
 
   const taskArgument = text.match(/^\/task\s+(.{1,180})$/s);
   if (text === "➕ کار جدید" || text === "/task") {
@@ -651,7 +678,7 @@ async function handleMessage(message: Record<string, unknown>) {
   if (text === "🔎 تحقیق" || text === "/research") {
     return await sendMessage(chatId, RESEARCH_PROMPT, { reply_markup: { force_reply: true, selective: true, input_field_placeholder: "پرسشت را بنویس" } });
   }
-  if (researchArgument) return await sendMessage(chatId, await answerWithOpenRouter(researchArgument[1]));
+  if (researchArgument) return await sendMessage(chatId, await answerWithOpenRouter(researchArgument[1], true));
   if (text.startsWith("/")) return await sendMessage(chatId, "این فرمان رو نمی‌شناسم. /help را بفرست.");
   await sendMessage(chatId, await answerWithOpenRouter(text));
 }
