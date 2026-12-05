@@ -95,7 +95,7 @@ async function loadUser(user) {
   }
 
   // Keep the previous account's dashboard hidden until the new user's data is loaded.
-  gate.hidden = false;
+  gate.hidden = true;
   if (app) app.style.visibility = "hidden";
   errorBox.textContent = "";
   try {
