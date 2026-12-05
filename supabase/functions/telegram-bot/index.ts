@@ -146,7 +146,7 @@ const PRIVATE_KEYBOARD = {
 
 const ADD_TASK_PROMPT = "✍️ عنوان کار جدید را بفرست:";
 const ADD_REMINDER_PROMPT = "⏰ یادآور را طبیعی بنویس: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم» یا «۱۱ آذر ساعت ۳ یادم بنداز برم بانک».\nیا این قالب را بفرست: عنوان | YYYY-MM-DD | HH:MM\nساعت بر اساس زمان تهران است؛ ساعت ۱ تا ۶ بدون صبح/عصر، عصر در نظر گرفته می‌شود.";
-const ADD_EVENT_PROMPT = "📌 رویداد را این‌طور بفرست: عنوان | تاریخ (YYYY-MM-DD) | ساعت (HH:MM)";
+const ADD_EVENT_PROMPT = "📌 رویداد را طبیعی بنویس؛ مثلاً «فردا ساعت ۵ جلسه با علی دارم» یا «۱۱ آذر ساعت ۱۵:۳۰ وقت دکتر دارم». برای ثبت دقیق هم می‌توانی بفرستی: عنوان | YYYY-MM-DD | HH:MM. اعلان رویداد سر ساعت به همین چت تلگرام می‌آید.";
 const ADD_NOTE_PROMPT = "📝 یادداشت را این‌طور بفرست: عنوان | متن یادداشت";
 const RESEARCH_PROMPT = "🔎 پرسشت را برای جست‌وجوی زنده بفرست؛ برای هر درخواست حداکثر یک جست‌وجو انجام می‌شود. هزینهٔ Exa در OpenRouter حدود ۰٫۰۰۷ دلار برای هر جست‌وجوی انجام‌شده است و از اعتبار OpenRouter کم می‌شود:";
 
@@ -344,9 +344,10 @@ function persianToGregorian(year: number, month: number, day: number) {
   return null;
 }
 
-function parseNaturalReminder(raw: string) {
+function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminder") {
   const text = normalizeReminderText(raw);
-  const cue = /یادم\s*(?:بنداز|بیار)|(?:برام|برای\s*من|به\s*من)?\s*یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره|(?:آلارم|زنگ|هشدار)(?:\s+(?:بذار|بگذار|تنظیم\s*کن|ثبت\s*کن))?/;
+  const reminderCue = /یادم\s*(?:بنداز|بیار)|(?:برام|برای\s*من|به\s*من)?\s*یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره|(?:آلارم|زنگ|هشدار)(?:\s+(?:بذار|بگذار|تنظیم\s*کن|ثبت\s*کن))?/;
+  const cue = kind === "event" ? /رویداد|جلسه|قرار|ملاقات|وقت\s*(?:دکتر|قرار)|عروسی|مهمانی|کلاس|مصاحبه|سفر|دورهمی/ : reminderCue;
   if (!cue.test(text)) return { handled: false as const };
 
   const numberWords: Record<string, number> = {
@@ -370,7 +371,7 @@ function parseNaturalReminder(raw: string) {
   const bareNumberClock = timeSearchText.match(/(\d{1,2})(?:(?:\s*[:٫.]\s*(\d{1,2}))|(?:\s*و\s*(نیم)))?/);
   const bareWordClock = timeSearchText.match(/(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?/);
   let timeMatch = numberClock || wordClock || bareNumberClock || bareWordClock;
-  if (!timeMatch) return { handled: true as const, error: "ساعت را هم بگو؛ مثلاً «۱۱ آذر ساعت ۳ یادم بنداز برم بانک»." };
+  if (!timeMatch) return { handled: true as const, error: kind === "event" ? "ساعت رویداد را هم بگو؛ مثلاً «فردا ساعت ۵ جلسه با علی دارم»." : "ساعت را هم بگو؛ مثلاً «۱۱ آذر ساعت ۳ یادم بنداز برم بانک»." };
   let hour = 0, minute = 0;
   if (numberClock || bareNumberClock) {
     timeMatch = numberClock ?? bareNumberClock!;
@@ -382,7 +383,7 @@ function parseNaturalReminder(raw: string) {
     minute = timeMatch[2] ? 30 : 0;
   }
   if (hour < 1 || hour > 24 || minute < 0 || minute > 59 || (hour === 24 && minute !== 0)) {
-    return { handled: true as const, error: "ساعت را درست متوجه نشدم. مثلاً «فردا ساعت ۱۷:۳۰ یادم بنداز…» بنویس." };
+    return { handled: true as const, error: kind === "event" ? "ساعت رویداد را درست متوجه نشدم؛ مثلاً «فردا ساعت ۱۷:۳۰ جلسه دارم»." : "ساعت را درست متوجه نشدم. مثلاً «فردا ساعت ۱۷:۳۰ یادم بنداز…» بنویس." };
   }
   const hasMorning = /صبح|بامداد/.test(text);
   const hasEvening = /عصر|شب|بعد\s*از\s*ظهر/.test(text);
@@ -456,11 +457,11 @@ function parseNaturalReminder(raw: string) {
     .replace(/(?:یه|یک)?\s*(?:آلارم|زنگ|هشدار|یادآور|یادآوری)/g, " ")
     .replace(/(?:برای|با\s*برچسب|عنوان|بذار|بگذار|تنظیم\s*کن|ثبت\s*کن)/g, " ")
     .replace(/لطفاً?|لطفا/g, " ")
-    .replace(cue, " ")
+    .replace(kind === "event" ? /(?:دارم|داریم|برگزار\s*می(?:شود|شه)|ثبت\s*کن|اضافه\s*کن|بذار|بگذار|برنامه\s*ریزی\s*کن)/g : cue, " ")
     .replace(/[،,!.؟?؛:]/g, " ")
     .replace(/[«»"“”']/g, " ")
     .replace(/\s+/g, " ").trim().slice(0, 100));
-  if (!title) return { handled: true as const, error: "عنوان یادآور را هم بنویس؛ مثلاً «فردا ساعت ۵ عصر یادم بنداز کتابم را ببرم»." };
+  if (!title) return { handled: true as const, error: kind === "event" ? "عنوان رویداد را هم بنویس؛ مثلاً «فردا ساعت ۵ جلسه با علی دارم»." : "عنوان یادآور را هم بنویس؛ مثلاً «فردا ساعت ۵ عصر یادم بنداز کتابم را ببرم»." };
   return { handled: true as const, title, date, time };
 }
 
@@ -589,13 +590,25 @@ async function handleMessage(message: Record<string, unknown>) {
   }
   if (text === "🏠 داشبورد من") return await sendDashboardButton(chatId);
   if (/^(ℹ️ راهنما|\/help)(?:\s|$)/.test(text)) {
-    return await sendMessage(chatId, "از دکمه‌های پایین برای کارها، یادآورها، یادداشت‌ها، تقویم، رویدادها، تحقیق وب و گزارش استفاده کن. برای دستیار هم پیام معمولی بفرست.\nپرسش‌های روز ممکن است جست‌وجوی زنده کنند؛ هر جست‌وجوی انجام‌شده حدود ۰٫۰۰۷ دلار از اعتبار OpenRouter کم می‌کند.\nیادآور طبیعی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم» یا «۱۱ آذر ساعت ۳ یادم بنداز برم بانک».\nمیان‌برهای متنی: /task، /done، /remind، /note، /recall، /cal، /event، /research، /report");
+    return await sendMessage(chatId, "از دکمه‌های پایین برای کارها، یادآورها، یادداشت‌ها، تقویم، رویدادها، تحقیق وب و گزارش استفاده کن. برای دستیار هم پیام معمولی بفرست.\nپرسش‌های روز ممکن است جست‌وجوی زنده کنند؛ هر جست‌وجوی انجام‌شده حدود ۰٫۰۰۷ دلار از اعتبار OpenRouter کم می‌کند.\nیادآور طبیعی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم». رویداد طبیعی: «فردا ساعت ۵ جلسه با علی دارم» یا «۱۱ آذر ساعت ۱۵:۳۰ وقت دکتر دارم».\nمیان‌برهای متنی: /task، /done، /remind، /note، /recall، /cal، /event، /research، /report");
   }
 
   const userId = await userForChat(chatId);
   if (!userId) return await sendMessage(chatId, "حسابی به این چت وصل نیست. در LIFEOS اتصال تلگرام را شروع کن.");
   const data = await readDashboard(userId) as Record<string, unknown>;
   const tasks = Array.isArray(data.tasks) ? data.tasks as Array<Record<string, unknown>> : [];
+
+  const naturalEvent = parseNaturalReminder(text, "event");
+  if (naturalEvent.handled) {
+    if (naturalEvent.error) return await sendMessage(chatId, naturalEvent.error);
+    return await addScheduleItem(
+      userId,
+      data,
+      "events",
+      `${naturalEvent.title} | ${naturalEvent.date} | ${naturalEvent.time}`,
+      chatId,
+    );
+  }
 
   const naturalReminder = parseNaturalReminder(text);
   if (naturalReminder.handled) {
