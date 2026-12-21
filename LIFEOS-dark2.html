@@ -592,7 +592,7 @@ function notesPage(){
 function notesRender(){
   const q=nq.trim().toLowerCase();
   const ns=data.notes.filter(n=>!q||(n.title+n.body).toLowerCase().includes(q));
-  document.getElementById('noteGrid').innerHTML=ns.map((n,i)=>`<article class="card note-card n${i%4+1}"><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><div class="note-foot"><span>${fmtDate(n.date)}</span><button class="icon-ghost" data-del-note="${n.id}" aria-label="حذف یادداشت">${ic('trash',16)}</button></div></article>`).join('')||'<div class="card empty" style="grid-column:1/-1">یادداشتی نیست؛ اولین یادداشتت را ثبت کن.</div>';
+  document.getElementById('noteGrid').innerHTML=ns.map((n,i)=>`<article class="card note-card n${i%4+1}"><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p><div class="note-foot"><span>${fmtDate(n.date)}</span><button class="icon-ghost" data-edit-note="${n.id}" aria-label="ویرایش یادداشت">${ic('edit',16)}</button><button class="icon-ghost" data-del-note="${n.id}" aria-label="حذف یادداشت">${ic('trash',16)}</button></div></article>`).join('')||'<div class="card empty" style="grid-column:1/-1">یادداشتی نیست؛ اولین یادداشتت را ثبت کن.</div>';
 }
 const dayItems=ds=>[...data.events.filter(e=>e.date===ds).map(e=>({k:'ev',id:e.id,t:e.title,time:e.time})),...data.reminders.filter(r=>r.date===ds).map(r=>({k:'rm',id:r.id,t:r.title,time:r.time})),...data.tasks.filter(t=>t.date===ds).map(t=>({k:'task',t:t.title,time:'',done:t.done,pr:t.priority}))].sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
 function calendarPage(){
@@ -741,9 +741,9 @@ function refreshBell(){const n=data.reminders.filter(r=>r.date===today()).length
 
 /* ---------- modal ---------- */
 function modal(type,date,editId){
-  const d=date||today(),editing=editId==null?null:(type==='event'?data.events:data.reminders).find(x=>String(x.id)===String(editId));let title='',fields='';
+  const d=date||today(),editing=editId==null?null:(type==='event'?data.events:type==='note'?data.notes:data.reminders).find(x=>String(x.id)===String(editId));let title='',fields='';
   if(type==='task'){title='افزودن وظیفه';fields=`<label>عنوان وظیفه<input class="field" name="title" required maxlength="100" placeholder="مثلاً تماس با…"></label><div class="two">${jalaliDateField('date','موعد شمسی',d)}<label>اولویت<select name="priority"><option value="mid">معمولی</option><option value="high">مهم</option><option value="low">کم</option></select></label></div>`}
-  else if(type==='note'){title='یادداشت جدید';fields=`<label>عنوان<input class="field" name="title" required maxlength="80" placeholder="عنوان یادداشت"></label><label>متن<textarea name="body" rows="4" required placeholder="آنچه می‌خواهی به خاطر بسپاری…"></textarea></label>`}
+  else if(type==='note'){title=editing?'ویرایش یادداشت':'یادداشت جدید';fields=`<label>عنوان<input class="field" name="title" required maxlength="80" value="${esc(editing?.title||'')}" placeholder="عنوان یادداشت"></label><label>متن<textarea name="body" rows="4" required placeholder="آنچه می‌خواهی به خاطر بسپاری…">${esc(editing?.body||'')}</textarea></label>`}
   else if(type==='event'){title=editing?'ویرایش رویداد':'رویداد جدید';fields=`<label>عنوان رویداد<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="مثلاً جلسه یا قرار"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}<label>زمان<input class="field" name="time" type="time" value="${esc(editing?.time||'09:00')}"></label></div>`}
   else{title=editing?'ویرایش یادآور':'یادآور جدید';fields=`<label>عنوان یادآور<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="یادآوری برای…"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}<label>زمان<input class="field" name="time" type="time" value="${esc(editing?.time||'09:00')}"></label></div>`}
   const dlg=document.getElementById('modal');
@@ -753,7 +753,7 @@ function modal(type,date,editId){
   document.getElementById('entryForm').onsubmit=e=>{
     e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget)),id=Date.now(),ti=v.title.trim();
     if(type==='task'){data.tasks.unshift({id,title:ti,date:v.date,priority:v.priority,done:false});log('task','کار جدید: '+ti)}
-    if(type==='note'){data.notes.unshift({id,title:ti,body:v.body.trim(),date:today()});log('note','یادداشت جدید: '+ti)}
+    if(type==='note'){if(editing){Object.assign(editing,{title:ti,body:v.body.trim()});log('note','ویرایش یادداشت: '+ti)}else{data.notes.unshift({id,title:ti,body:v.body.trim(),date:today()});log('note','یادداشت جدید: '+ti)}}
     if(type==='event'){if(editing){Object.assign(editing,{title:ti,date:v.date,time:v.time});log('event','ویرایش رویداد: '+ti)}else{data.events.push({id,title:ti,date:v.date,time:v.time,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Tehran'});log('event','رویداد جدید: '+ti)}}
     if(type==='reminder'){if(editing){Object.assign(editing,{title:ti,date:v.date,time:v.time});log('reminder','ویرایش یادآور: '+ti)}else{data.reminders.push({id,title:ti,date:v.date,time:v.time,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Tehran'});log('reminder','یادآور جدید: '+ti)}}
     save();dlg.close();render();toast('ذخیره شد');
@@ -777,6 +777,7 @@ document.addEventListener('click',e=>{
   if(el=c('[data-del-reminder]')){const id=el.dataset.delReminder;data.reminders=data.reminders.filter(r=>String(r.id)!==String(id));save();render();toast('یادآور حذف شد');return}
   if(c('[data-go-search]')){const s=document.getElementById('globalSearch');window.scrollTo({top:0,behavior:'smooth'});s.focus();return}
   if(el=c('[data-del-task]')){const t=data.tasks.find(x=>String(x.id)===el.dataset.delTask);data.tasks=data.tasks.filter(x=>String(x.id)!==el.dataset.delTask);save();render();toast('وظیفه حذف شد');return}
+  if(el=c('[data-edit-note]')){modal('note',null,el.dataset.editNote);return}
   if(el=c('[data-del-note]')){data.notes=data.notes.filter(n=>String(n.id)!==el.dataset.delNote);save();notesRender();toast('یادداشت حذف شد');return}
   if(el=c('[data-filter]')){tf=el.dataset.filter;render();return}
   if(el=c('[data-month]')){jm.m+=Number(el.dataset.month);if(jm.m>12){jm.m=1;jm.y++}if(jm.m<1){jm.m=12;jm.y--}render();return}
