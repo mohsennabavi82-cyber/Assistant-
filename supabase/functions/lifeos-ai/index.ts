@@ -31,7 +31,7 @@ Deno.serve(async (req: Request) => {
     if (prompt.length > 1200) return response({ error: "پرسش باید حداکثر ۱۲۰۰ نویسه باشد." }, 413, origin);
 
     const requestBody: Record<string, unknown> = {
-      model: "openrouter/free",
+      model: "google/gemini-4-hydrogen",
       max_tokens: 600,
       temperature: 0.4,
       messages: [
@@ -87,7 +87,7 @@ Deno.serve(async (req: Request) => {
       .filter((item: any) => typeof item?.url === "string" && /^https?:\/\//i.test(item.url))
       .filter((item: any) => !seen.has(item.url) && Boolean(seen.add(item.url)))
       .map((item: any) => ({ title: String(item.title || item.url).slice(0, 180), url: item.url as string }));
-    return response({ answer: answer.trim(), sources, model: result.model ?? "openrouter/free" }, 200, origin);
+    return response({ answer: answer.trim(), sources, model: result.model ?? "google/gemini-4-hydrogen" }, 200, origin);
   } catch (error) {
     console.error("OpenRouter function failed", String(error));
     return response({ error: "در پردازش پرسش خطایی رخ داد." }, 500, origin);
