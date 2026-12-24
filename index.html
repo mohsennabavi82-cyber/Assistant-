@@ -329,6 +329,18 @@ button{cursor:pointer;background:none;border:0}
   .neon{opacity:.3}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.answer-body{direction:rtl;text-align:right;line-height:2;color:#dfe2ff;overflow-wrap:anywhere}
+.answer-body p{margin:0 0 10px}
+.answer-body h4{font-size:14px;color:#fff;margin:14px 0 6px}
+.answer-body ul,.answer-body ol{margin:4px 0 12px;padding-inline-start:24px}
+.answer-body li{padding-inline-start:3px;margin:2px 0}
+.answer-body strong{color:#fff;font-weight:700}
+.answer-body code{direction:ltr;unicode-bidi:isolate;color:#b9adff;background:rgba(255,255,255,.07);padding:1px 5px;border-radius:5px}
+.answer-sources{border-top:1px solid var(--line);margin-top:16px;padding-top:10px;font-size:12px}
+.answer-sources b{color:#a99bff}
+.answer-sources ul{margin:6px 0 0;padding-inline-start:20px}
+.answer-sources a{color:#78dbf4;text-decoration:none}
+.answer-sources a:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -658,6 +670,42 @@ function modal(type,date){
 }
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')e.target.close()});
 
+/* ---------- assistant answer formatting ---------- */
+function assistantInline(text){
+  return esc(text)
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`([^`]+)`/g,'<code>$1</code>');
+}
+function assistantAnswerMarkup(value){
+  const lines=String(value||'').replace(/\r/g,'').split('\n');
+  let html='',list='';
+  const closeList=()=>{if(list){html+=`</${list}>`;list=''}};
+  for(const raw of lines){
+    const line=raw.trim();
+    if(!line){closeList();continue}
+    const heading=line.match(/^#{1,3}\s+(.+)$/);
+    const bullet=line.match(/^[-*•]\s+(.+)$/);
+    const numbered=line.match(/^\d+[.)]\s+(.+)$/);
+    if(heading){closeList();html+=`<h4>${assistantInline(heading[1])}</h4>`;continue}
+    if(bullet||numbered){
+      const next=bullet?'ul':'ol';
+      if(list&&list!==next)closeList();
+      if(!list){list=next;html+=`<${list}>`}
+      html+=`<li>${assistantInline((bullet||numbered)[1])}</li>`;
+      continue
+    }
+    closeList();html+=`<p>${assistantInline(line)}</p>`;
+  }
+  closeList();
+  return html
+}
+function assistantResultMarkup(result){
+  const answer=typeof result==='string'?result:String(result?.answer||'');
+  const sources=Array.isArray(result?.sources)?result.sources.filter(x=>x&&/^https?:\/\//i.test(String(x.url||''))):[];
+  const sourceHtml=sources.length?`<div class="answer-sources"><b>منابع</b><ul>${sources.map(x=>`<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title||x.url)}</a></li>`).join('')}</ul></div>`:'';
+  return assistantAnswerMarkup(answer)+sourceHtml
+}
+
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const c=s=>e.target.closest(s);
@@ -696,7 +744,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='researchForm'){
     e.preventDefault();const q=document.getElementById('researchQuestion').value.trim(),out=document.getElementById('researchResult');if(!q)return;
     out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('spark',15)}در حال دریافت پاسخ…</div><p>پرسش متنی به OpenRouter فرستاده می‌شود.</p></div>`;
-    window.askOpenRouter(q).then(answer=>{out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('spark',15)}پاسخ LIFEOS</div><p style="white-space:pre-wrap">${esc(answer)}</p></div>`}).catch(err=>{out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('alert',15)}اتصال برقرار نشد</div><p>${esc(err.message)}</p></div>`});
+    window.askOpenRouter(q).then(result=>{out.innerHTML=`<div class="insight assistant-answer" style="margin-top:16px"><div class="insight-title">${ic('spark',15)}پاسخ LIFEOS</div><div class="answer-body">${assistantResultMarkup(result)}</div></div>`}).catch(err=>{out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('alert',15)}اتصال برقرار نشد</div><p>${esc(err.message)}</p></div>`});
   }
 });
 
