@@ -65,17 +65,20 @@ html{-webkit-tap-highlight-color:transparent}
 button[data-view="about"]:is(.brand,.mini-brand){
   --relief:0 1px 0 #899cc9,0 2px 0 #495688,0 4px 5px #030622b3;
   --depth:drop-shadow(0 1px 0 #5654bb) drop-shadow(0 1px 0 #333778) drop-shadow(0 3px 3px #030622aa);
-  transition:transform 150ms ease-out;
 }
-:is(.brand,.mini-brand)[data-view="about"] :is(span,strong){text-shadow:var(--relief);transition:text-shadow 110ms}
-:is(.brand,.mini-brand)[data-view="about"] svg{filter:var(--depth)!important;transition:filter 110ms}
-button[data-view="about"]:is(.brand,.mini-brand):active{
-  transform:translateY(2px);transition-duration:45ms;
+:is(.brand,.mini-brand)[data-view="about"] :is(span,strong){text-shadow:var(--relief)}
+:is(.brand,.mini-brand)[data-view="about"] svg{filter:var(--depth)!important}
+button[data-view="about"]:is(.brand,.mini-brand) > *{
+  transition:transform 240ms cubic-bezier(.2,1.55,.4,1) 85ms,filter 160ms 85ms,text-shadow 160ms 85ms;
+}
+button[data-view="about"]:is(.brand,.mini-brand):active > *{
+  transform:translateY(4px) scale(.96);
+  transition:none;
   --relief:0 1px 1px #03062299;
   --depth:drop-shadow(0 1px 1px #03062299);
 }
 @media(prefers-reduced-motion:reduce){
-  button[data-view="about"]:is(.brand,.mini-brand),button[data-view="about"]:is(.brand,.mini-brand) *{transition:none;transform:none}
+  button[data-view="about"]:is(.brand,.mini-brand):is(:active,*) > *{transition:none;transform:none}
 }
 .brand:focus-visible,.mini-brand:focus-visible,#about :focus-visible{outline:2px solid #61dbff;outline-offset:3px}
 #about{max-width:820px;margin-inline:auto;overflow-wrap:anywhere}
