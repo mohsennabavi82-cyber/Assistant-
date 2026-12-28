@@ -661,6 +661,53 @@ window.lifePhase('boot');
 </style>
 <style>
 .settings-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.settings-layout .card{align-self:start}.settings-layout .form-grid{gap:14px}.settings-layout .field[readonly]{opacity:.75;cursor:default}.settings-layout .note-small{line-height:1.9}.settings-layout [data-logout]{margin-top:10px}
+#settings .preview{padding:8px 0 90px}
+#settings .preview *{box-sizing:border-box}
+#settings .preview h2{font-size:19px;display:flex;align-items:center;justify-content:space-between;margin:0 2px 13px}
+#settings .preview .edit{font-size:11px;color:#c5bdff;display:flex;align-items:center;gap:6px;border-radius:11px;padding:6px 11px;background:#7661ff22;border:1px solid #a798ff36}
+#settings .panel{border:1px solid #a696ff38;border-radius:22px;background:linear-gradient(125deg,#25204cbb,#131432df);overflow:hidden}
+#settings .bio{display:flex;align-items:center;gap:14px;position:relative}
+#settings .bio h3{font-size:17px;font-weight:700}
+#settings .bio small{display:block;color:#a8add5;font:12px/1.8 Tahoma}
+#settings .portrait{border-radius:50%;width:68px;height:68px;display:grid;place-items:center;background:linear-gradient(145deg,#38ccff,#8364ff 65%,#ba79ff);box-shadow:0 0 25px #5c55ff55;border:3px solid #ffffff47;font-size:26px;font-weight:bold;position:relative}
+#settings .portrait:after{content:'';position:absolute;bottom:1px;left:2px;background:#47eac1;width:14px;height:14px;border:3px solid #262151;border-radius:100%}
+#settings .stats{display:flex;text-align:center;position:relative}
+#settings .stat{flex:1;display:grid;place-items:center;gap:2px}
+#settings .stat b{font-size:20px;line-height:1.4}
+#settings .stat small{font-size:10px;color:#c0c6eb}
+#settings .stat+.stat{border-right:1px solid #aca3ff30}
+#settings .rowP{display:flex;align-items:center;gap:11px;padding:0 13px;height:55px;font-weight:600;font-size:13px}
+#settings .rowP+.rowP{border-top:1px solid #aca3ff1c}
+#settings .badgeP{width:33px;height:33px;display:grid;place-items:center;background:color-mix(in srgb,currentColor 13%,transparent);border-radius:11px}
+#settings .rowP>svg{color:#8f93bb}
+#settings .statusP{margin-right:auto;font-size:10px;font-weight:400;color:#969dc5}
+#settings .p2 .bio{flex-direction:column;text-align:center;gap:6px}
+#settings .p2 .portrait{width:80px;height:80px;outline:1px solid #9487ff;outline-offset:4px}
+#settings .p2 .stats{margin:14px 0;gap:8px}
+#settings .p2 .stat{padding:11px 1px;border-radius:17px;background:linear-gradient(145deg,#292358,#141432);border:1px solid #9a92ff33}
+#settings .p2 .rowP{height:49px}
+#settings .preview .panel{color:#f4f4ff}
+#settings .stat{justify-items:center!important;text-align:center;display:flex;flex-direction:column;align-items:center}
+#settings .p2 .rowP{height:55px}
+#settings .preview{max-width:620px;margin:auto}
+#settings .bio>div{max-width:100%;overflow-wrap:anywhere}
+#settings .portrait{font-weight:700;line-height:1}
+#settings .portrait.offline:after{background:#a6a8c1}
+#settings .bio .member{font-size:10px;color:#b9b5ed}
+#settings .stat{min-width:0;justify-content:center;overflow-wrap:anywhere}
+#settings details+details{border-top:1px solid #aca3ff1c}
+#settings summary{list-style:none;cursor:pointer}
+#settings summary::-webkit-details-marker{display:none}
+#settings details[open] summary>svg{transform:rotate(-90deg)}
+#settings .profile-body{padding:0 16px 16px;line-height:1.9;color:#c0c6eb;font-size:13px;overflow-wrap:anywhere}
+#settings .profile-body button{margin:6px 0}
+#settings .edit-area{padding:16px;margin-bottom:12px}
+#settings [hidden]{display:none!important}
+#settings .badgeP{flex:none}
+#settings .swatch{width:36px;height:36px;border-radius:50%;margin:8px 6px}
+#settings .swatch[aria-pressed=true]{outline:2px solid #efeaff;outline-offset:2px}
+#settings :focus-visible{outline:2px solid #99dcff;outline-offset:-2px}
+@media(max-width:355px){#settings .rowP{font-size:12px;gap:7px;padding:0 9px}#settings .stat small{font-size:9px}}
 .planner-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.planner-controls label{min-width:0}.planner-output{display:grid;gap:8px;margin-top:16px}.planner-summary{padding:12px 14px;border-radius:12px;background:rgba(124,92,255,.12);border:1px solid var(--line);color:#d9dcff;font-size:12px}.planner-row{display:grid;grid-template-columns:minmax(105px,auto) minmax(0,1fr);gap:12px;align-items:center;padding:11px 13px;border:1px solid rgba(150,142,255,.14);border-radius:12px;background:rgba(255,255,255,.035)}.planner-row.task{border-inline-start:3px solid var(--p1)}.planner-row.fixed{border-inline-start:3px solid var(--cyan)}.planner-row.break{border-inline-start:3px solid var(--teal);color:var(--muted)}.planner-time{direction:ltr;text-align:center;color:#aeb5e5;font-size:12px;font-weight:700}.planner-copy{min-width:0;font-size:12.5px;overflow-wrap:anywhere}.planner-copy small{display:block;color:var(--dim);font-size:10.5px;margin-top:2px}.planner-warn{margin-top:12px;color:#f6c256;font-size:12px}
 @media(max-width:720px){.settings-layout{grid-template-columns:1fr}}
 @media(max-width:900px){.planner-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -846,8 +893,8 @@ window.addEventListener('message',e=>{
 function phoneCard(){
   if(!alertPort)return '';
   const enabled=alertStatus.startsWith('on '),exact=alertStatus.endsWith(' exact');
-  const update='<section class="card"><div class="card-head"><h3>'+ic('update',18)+'به‌روزرسانی LIFEOS+</h3></div><button type="button" class="btn btn-ghost" data-check-update>بررسی نسخهٔ جدید</button></section>';
-  return '<section class="card"><div class="card-head"><h3>'+ic('bell',18)+'اعلان گوشی</h3></div><p class="note-small">'+(enabled?'اعلان فعال است.':'اجازهٔ اعلان را در تنظیمات گوشی فعال کن.')+' '+(exact?'':'بدون دسترسی به زنگ‌ها و یادآورها ممکن است اعلان دیر برسد.')+' زمان‌ها بر اساس ساعت گوشی هستند. بعد از تغییر برنامه در تلگرام، داشبورد را دوباره باز کن.</p><button class="btn btn-primary" data-phone="test">'+(enabled?'آزمایش اعلان':'فعال کردن اعلان')+'</button> '+(exact?'':'<button class="btn btn-ghost" data-phone="exact">تنظیم زمان دقیق</button>')+'</section>'+update;
+  const update=profileRow('update','به‌روزرسانی LIFEOS','#9d93ff','<button type="button" class="btn btn-ghost" data-check-update>بررسی نسخهٔ جدید</button>');
+  return profileRow('bell','اعلان گوشی','#ffbf64','<p class="note-small">'+(enabled?'اعلان فعال است.':'اجازهٔ اعلان را در تنظیمات گوشی فعال کن.')+' '+(exact?'':'بدون دسترسی به زنگ‌ها و یادآورها ممکن است اعلان دیر برسد.')+' زمان‌ها بر اساس ساعت گوشی هستند. بعد از تغییر برنامه در تلگرام، داشبورد را دوباره باز کن.</p><button class="btn btn-primary" data-phone="test">'+(enabled?'آزمایش اعلان':'فعال کردن اعلان')+'</button> '+(exact?'':'<button class="btn btn-ghost" data-phone="exact">تنظیم زمان دقیق</button>')+'',alertStatus?(enabled?'فعال':'غیرفعال'):'')+update;
 }
 document.addEventListener('click',e=>{const btn=e.target.closest('[data-phone]');if(btn&&e.isTrusted)alertPort?.postMessage(btn.dataset.phone)});
 ['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});
@@ -1117,7 +1164,7 @@ function nav(){
   document.getElementById('mobileItems').innerHTML=NAV.filter(([id])=>id!=='settings').map(([id,icon,,short])=>`<button class="${current===id?'active':''}" data-view="${id}">${ic(icon,20)}${short}</button>`).join('');
 }
 function setView(id){current=id;window.applyLifeosCloudData=(d)=>{alertReady=true;data=d;['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});render()}; nav();render(true);window.scrollTo({top:0,behavior:'smooth'})}
-window.lifeosSetDisplayName=(name)=>{USER=String(name||'دوست').trim().slice(0,60)||'دوست';const u=document.getElementById('uname'),a=document.getElementById('avatar'),g=document.querySelector('.hero-text h2'),n=document.getElementById('settingsName');if(u)u.textContent=USER;if(a)a.textContent=USER.charAt(0);if(g)g.innerHTML=`سلام <bdi>${esc(USER)}</bdi>! 👋`;if(n)n.value=USER};
+window.lifeosSetDisplayName=(name)=>{USER=String(name||'دوست').trim().slice(0,60)||'دوست';const u=document.getElementById('uname'),a=document.getElementById('avatar'),g=document.querySelector('.hero-text h2'),n=document.getElementById('settingsName');if(u)u.textContent=USER;if(a)a.textContent=USER.charAt(0);if(g)g.innerHTML=`سلام <bdi>${esc(USER)}</bdi>! 👋`;if(n)n.value=USER;const bio=document.querySelector("#settings .bio");if(bio){bio.querySelector("h3").textContent=USER;bio.querySelector(".portrait").textContent=Array.from(USER)[0]}};
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2300)}
 
 /* ---------- components ---------- */
@@ -1470,16 +1517,38 @@ function aboutPage(){
  <button class="btn btn-primary" data-share-plus>اشتراک‌گذاری LIFEOS</button><button class="btn btn-ghost" data-copy-plus>کپی لینک دانلود</button>`)+
  '<footer dir="ltr"><strong>LIFEOS+</strong><br>Designed &amp; Developed by <strong>Mohsen Nabavi</strong><br>Made with 💜 in Iran<br>© 2026 LIFEOS</footer>';
 }
+const portraitThemes=['linear-gradient(145deg,#38ccff,#8364ff 65%,#ba79ff)','linear-gradient(145deg,#1ddacf,#1264b9)','linear-gradient(145deg,#ff9485,#ac3c9b)','linear-gradient(145deg,#fcba57,#ce5d36)'];
+function profileRow(icon,title,color,body,status=''){
+  return `<details><summary class="rowP"><span class="badgeP" style="color:${color}">${ic(icon,19)}</span>${title}<span class="statusP">${status}</span>${ic('chevL',15)}</summary><div class="profile-body">${body}</div></details>`
+}
 function settingsPage(){
-  const email=window.lifeosUser?.email||'';
-  return head('تنظیمات','مدیریت حساب، اتصال تلگرام و اعلان‌ها')+
-  `<div class="settings-layout"><section class="card deco"><div class="card-head"><h3>${ic('profile',18)}پروفایل</h3></div><form id="settingsForm" class="form-grid"><label>نام نمایشی<input class="field" id="settingsName" maxlength="60" required value="${esc(USER)}" placeholder="نامی که در برنامه دیده می‌شود"></label><label>ایمیل حساب<input class="field" value="${esc(email)}" readonly></label><div class="form-actions"><button class="btn btn-primary">ذخیره تغییرات</button></div></form><p class="note-small" id="settingsStatus" aria-live="polite"></p></section>
-  <section class="card"><div class="card-head"><h3>${ic('telegram',18)}اتصال ربات تلگرام</h3></div><p class="note-small">حساب LIFEOS را امن و موقت به چت تلگرام خود پیوند بده تا ربات بتواند کارها و یادآورها را با همین حساب همگام کند.</p><button class="btn btn-primary" type="button" onclick="window.connectLifeosTelegram?.()">اتصال به @MassistantNbot</button><div id="telegramStatus" style="margin-top:12px"></div></section>
+  const user=window.lifeosUser||{},email=user.email||'',name=USER;
+  const joined=Date.parse(user.created_at);
+  const dayKey=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'});
+  const recent=new Set(data.activity.filter(a=>a.ts&&Number.isFinite(new Date(a.ts).getTime())).map(a=>dayKey.format(new Date(a.ts))));
+  const values=[data.tasks.filter(t=>t.done).length,recent.size,data.events.length];
+  const stats=['وظیفه انجام‌شده','روزهای فعالیت اخیر','رویداد ثبت‌شده'].map((title,i)=>`<div class="stat"><span style="color:${['#5ce2d2','#ffaa76','#b8a2ff'][i]}">${ic(['tasks','bolt','calendar'][i],19)}</span><b>${faNum(values[i])}</b><small>${title}</small></div>`).join('');
+  let theme=0;
+  try{theme=Number(localStorage.getItem('lifeos:portrait:'+user.id))||0}catch{}
+  if(!portraitThemes[theme])theme=0;
+  const appearance='رنگ تصویر پروفایل در این دستگاه<div>'+portraitThemes.map((bg,i)=>`<button class="swatch" data-portrait="${i}" aria-label="${['بنفش','فیروزه‌ای','صورتی','نارنجی'][i]}" aria-pressed="${i===theme}" style="background:${bg}"></button>`).join('')+'</div>';
+  const account=`<p class="note-small">اطلاعات هر حساب جداگانه نگهداری می‌شود. خروج از حساب، داده‌های ذخیره‌شده را حذف نمی‌کند.</p><button class="btn btn-ghost" type="button" data-change-password>تغییر گذرواژه</button> <button class="btn btn-ghost" type="button" data-logout>خروج از حساب</button>`;
+  const telegram=`<p class="note-small">حساب LIFEOS را امن و موقت به چت تلگرام خود پیوند بده تا ربات بتواند کارها و یادآورها را با همین حساب همگام کند.</p><button class="btn btn-primary" type="button" onclick="window.connectLifeosTelegram?.()">اتصال به @MassistantNbot</button><div id="telegramStatus" style="margin-top:12px"></div>`;
+  return `<div class="preview p2"><h2>پروفایل من<button type="button" class="edit" aria-expanded="false" aria-controls="profileEdit" data-edit-profile>${ic('edit',14)}ویرایش پروفایل</button></h2>
+  <div class="panel edit-area" id="profileEdit" hidden><form id="settingsForm" class="form-grid"><label>نام نمایشی<input class="field" id="settingsName" maxlength="60" required value="${esc(USER)}" placeholder="نامی که در برنامه دیده می‌شود"></label><label>ایمیل حساب<input class="field" value="${esc(email)}" readonly></label><div class="form-actions"><button class="btn btn-primary">ذخیره تغییرات</button></div></form><p class="note-small" id="settingsStatus" aria-live="polite"></p></div>
+  <div class="bio"><div class="portrait ${navigator.onLine?'':'offline'}" style="background:${portraitThemes[theme]}" aria-hidden="true">${esc(Array.from(name)[0])}</div>
+  <div><h3 dir="auto">${esc(name)}</h3><small dir="ltr">${esc(email)}</small>
+  ${Number.isFinite(joined)?'<span class="member">عضو از '+new Intl.DateTimeFormat('fa-IR-u-ca-persian',{day:'numeric',month:'long',year:'numeric'}).format(joined)+'</span>':''}</div></div>
+  <div class="stats">${stats}</div><div class="panel">
+  ${profileRow('spark','شخصی‌سازی ظاهر','#ba99ff',appearance)}
+  ${profileRow('settings','تنظیمات دستیار','#56dcf9','ساعت شروع و پایان روز و مدت تمرکز را در برنامه‌ریز روزانه تنظیم کن.<br><button class="btn btn-ghost" data-profile-plan>تنظیم برنامهٔ روز</button>')}
+  ${profileRow('telegram','اتصال ربات تلگرام','#54bcff',telegram)}
   ${phoneCard()}
-
-
-    <section class="card" style="grid-column:1/-1"><div class="card-head"><h3>${ic('shield',18)}حساب و دسترسی</h3></div><p class="note-small">اطلاعات هر حساب جداگانه نگهداری می‌شود. خروج از حساب، داده‌های ذخیره‌شده را حذف نمی‌کند.</p><button class="btn btn-ghost" type="button" data-change-password>تغییر گذرواژه</button> <button class="btn btn-ghost" type="button" data-logout>خروج از حساب</button></section></div>`;
-}function render(anim){
+  ${profileRow('bars','مدیریت اطلاعات','#63e3c9','روزهای فعالیت اخیر از تاریخ‌های متفاوت در ۳۰ فعالیت آخر حساب محاسبه می‌شود. تعداد وظایف و رویدادها بر اساس موارد موجود است.<div>'+[['tasks','وظایف'],['notes','یادداشت‌ها'],['events','رویدادها'],['reminders','یادآورها']].map(([key,title])=>'<button class="btn btn-ghost" data-view="'+(['events','reminders'].includes(key)?'calendar':key)+'">'+title+' · '+faNum(data[key].length)+'</button>').join(' ')+'</div>')}
+  ${profileRow('shield','حساب و دسترسی','#ff92b5',account)}
+  </div></div>`;
+}
+function render(anim){
   syncAlerts();
   document.querySelectorAll('.page').forEach(p=>{const on=p.id===current;p.classList.toggle('active',on);if(!on)p.innerHTML=''});
   const el=document.getElementById(current);
@@ -2314,6 +2383,20 @@ document.addEventListener('click',e=>{
     if(navigator.share)navigator.share({title:'LIFEOS+',text:'دانلود LIFEOS+',url:plusDownload}).catch(err=>{if(err.name!=='AbortError')void copyAbout(plusDownload)});
     else void copyAbout(plusDownload);
     return;
+  }
+  if(c('#settings [data-edit-profile]')){
+    const box=document.getElementById('profileEdit');box.hidden=!box.hidden;
+    c('[data-edit-profile]').setAttribute('aria-expanded',String(!box.hidden));
+    if(!box.hidden)document.getElementById('settingsName').focus();return
+  }
+  if(el=c('#settings [data-portrait]')){
+    const idx=Number(el.dataset.portrait);
+    document.querySelector('#settings .portrait').style.background=portraitThemes[idx];
+    document.querySelectorAll('#settings .swatch').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));
+    try{localStorage.setItem('lifeos:portrait:'+window.lifeosUser.id,String(idx))}catch{toast('رنگ فقط تا بستن صفحه حفظ می‌شود.')}return
+  }
+  if(c('#settings [data-profile-plan]')){
+    setView('analytics');document.getElementById('dailyPlannerForm')?.scrollIntoView({block:'center'});return
   }
   if(el=c('[data-view]')){
     if(el.dataset.view==='about'&&current!=='about')aboutFrom=current;
