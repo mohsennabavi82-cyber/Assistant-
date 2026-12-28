@@ -358,11 +358,11 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #entryForm .two{align-items:start}
 #eventSpan:empty,#eventConflict:empty{display:none}
 .time-wrap{display:block;position:relative;margin-top:6px}
-:is(#lifeDial,#lifeDate){margin:auto;width:min(350px,calc(100% - 28px));max-height:92dvh;padding:20px;overscroll-behavior:contain;background:radial-gradient(ellipse at 85% 0%,#332c72,transparent 58%),linear-gradient(155deg,#191b49,#0e1030);text-align:center}
-:is(#lifeDial,#lifeDate)::backdrop{background:#05061fc2;backdrop-filter:blur(5px)}
-:is(#lifeDial,#lifeDate) h2{font-size:15px;margin:0 0 15px}
-:is(#lifeDial,#lifeDate) .digits,:is(#lifeDial,#lifeDate) footer,:is(#lifeDial,#lifeDate) .period{display:flex;align-items:center;justify-content:center;gap:8px}
-:is(#lifeDial,#lifeDate) button{color:#d8d9ff;border-radius:12px}
+:is(#lifeDial,#lifeDate,#lifeRepeat){margin:auto;width:min(350px,calc(100% - 28px));max-height:92dvh;padding:20px;overscroll-behavior:contain;background:radial-gradient(ellipse at 85% 0%,#332c72,transparent 58%),linear-gradient(155deg,#191b49,#0e1030);text-align:center}
+:is(#lifeDial,#lifeDate,#lifeRepeat)::backdrop{background:#05061fc2;backdrop-filter:blur(5px)}
+:is(#lifeDial,#lifeDate,#lifeRepeat) h2{font-size:15px;margin:0 0 15px}
+:is(#lifeDial,#lifeDate,#lifeRepeat) .digits,:is(#lifeDial,#lifeDate,#lifeRepeat) footer,:is(#lifeDial,#lifeDate,#lifeRepeat) .period{display:flex;align-items:center;justify-content:center;gap:8px}
+:is(#lifeDial,#lifeDate,#lifeRepeat) button{color:#d8d9ff;border-radius:12px}
 #lifeDial .digits{direction:ltr;font-size:26px;color:#aca3ff}
 #lifeDial .digits button{font-size:30px;font-weight:700;width:76px;height:56px;background:#0d1034ab;border:1px solid #9899f533}
 #lifeDial .digits [aria-pressed=true]{background:#7655ff42;border-color:#967dff;color:white;box-shadow:0 0 18px #704aff30}
@@ -375,10 +375,10 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #lifeDial .hand:after,#lifeDial .hand:before{content:"";position:absolute;width:12px;height:12px;left:50%;transform:translate(-50%,-50%);border-radius:50%;background:#76eaff;box-shadow:0 0 13px #40dfff88}
 #lifeDial .hand:after{top:100%}
 #lifeDial .face button{position:absolute;width:16%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;font-weight:600;font-size:16px}
-:is(#lifeDial,#lifeDate) .face [aria-pressed=true],:is(#lifeDial,#lifeDate) .ok{background:linear-gradient(135deg,#906aff,#5641ed);color:white;box-shadow:0 4px 16px #6746ff66}
-:is(#lifeDial,#lifeDate) footer{border-top:1px solid #acaaff21;padding-top:14px}
-:is(#lifeDial,#lifeDate) footer button{font-size:14px;padding:10px 15px}
-:is(#lifeDial,#lifeDate) .ok{min-width:88px}
+:is(#lifeDial,#lifeDate,#lifeRepeat) .face [aria-pressed=true],:is(#lifeDial,#lifeDate,#lifeRepeat) .ok{background:linear-gradient(135deg,#906aff,#5641ed);color:white;box-shadow:0 4px 16px #6746ff66}
+:is(#lifeDial,#lifeDate,#lifeRepeat) footer{border-top:1px solid #acaaff21;padding-top:14px}
+:is(#lifeDial,#lifeDate,#lifeRepeat) footer button{font-size:14px;padding:10px 15px}
+:is(#lifeDial,#lifeDate,#lifeRepeat) .ok{min-width:88px}
 #lifeDial .clear{margin-right:auto;color:#ffafc5}
 #lifeDial .steps{display:flex;justify-content:center;align-items:center;gap:12px;font-size:12px;color:#bbc2eb;margin-bottom:12px}
 #lifeDial .steps button{width:36px;height:34px;background:#8685ff22;font-size:20px}
@@ -516,7 +516,29 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #weekChoices label{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:12px;padding:6px 9px;cursor:pointer}
 #weekChoices input{width:auto;accent-color:var(--p1)}
 #weekChoices label:has(:checked){background:#6850df55;border-color:var(--p1)}
-#repeatSummary{display:block;color:var(--muted);margin-top:8px}
+#repeatLaunch{display:flex;width:100%;margin-top:6px;align-items:center;gap:10px;font-size:14px}
+#repeatLaunch svg{color:#c5bbff}
+#repeatLaunch svg:last-child{margin-right:auto}
+#lifeRepeat .modes{display:grid;gap:8px}
+#lifeRepeat .modes button,#lifeRepeat .week button{background:#101337a8;border:1px solid #9899f536;min-height:44px}
+#lifeRepeat .modes button{display:flex;align-items:center;gap:12px;padding:12px;font-size:14px}
+#lifeRepeat .modes button>svg{color:#b4adff}
+#lifeRepeat .modes span{display:grid;place-items:center;margin-right:auto;border:1px solid #9899f570;border-radius:50%;width:21px;height:21px;color:transparent}
+#lifeRepeat button[aria-pressed=true]{background:linear-gradient(115deg,#5149aa77,#785aff52);border-color:#9780ff;color:white}
+#lifeRepeat button[aria-pressed=true] span{background:#805aff;color:white}
+#lifeRepeat button[aria-pressed=true]>svg{color:#7eeaff}
+#lifeRepeat .week:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}
+#lifeRepeat .week button{flex:1 0 21%;font-size:12px;padding:3px;white-space:nowrap}
+#lifeRepeat .counter{display:flex;align-items:center;gap:5px;margin:15px 0 10px}
+#lifeRepeat label{text-align:right;font-size:13px;margin-left:auto}
+#lifeRepeat small{display:block;color:#b1b8df}
+#lifeRepeat .counter button{background:#8582ff38;width:38px;height:40px;font-size:20px}
+#lifeRepeat input{appearance:textfield;width:46px;height:40px;text-align:center;border-radius:10px;background:#101337;color:white;border:1px solid #9899f550}
+#lifeRepeat input::-webkit-inner-spin-button{appearance:none}
+#lifeRepeat .range,#repeatSummary{display:block;color:#95e4ff;font-size:12px;line-height:1.9}
+#lifeRepeat footer{margin-top:16px}
+#lifeRepeat button:disabled{opacity:.45}
+@media(max-width:355px){#lifeRepeat{padding:14px}#lifeRepeat .week button{flex-basis:28%}}
 .day-clock{margin-top:16px}
 .day-clock .card-head{flex-wrap:wrap;margin-bottom:6px;color:var(--ink)}
 .day-clock .card-head span{font-size:12px;color:var(--muted)}
@@ -1784,8 +1806,54 @@ function repeatDates(first,days,count){
   }
   return dates;
 }
+function openRepeat(entry){
+  const pop=document.createElement('dialog'),f=entry.elements;
+  pop.id='lifeRepeat';pop.className='modal';pop.setAttribute('aria-labelledby','repeatHeading');
+  let mode=f.repeatMode.value;
+  const days=[...entry.querySelectorAll('[name=repeatDay]')];
+  const icons=['clock','calendar','calendar','tasks'];
+  pop.innerHTML=`<h2 id="repeatHeading">تنظیم تکرار</h2>
+    <div class="modes">${Array.from(f.repeatMode.options,(o,i)=>`<button data-mode="${o.value}">${ic(icons[i],19)}${o.textContent}<span>${ic('check',15)}</span></button>`).join('')}</div>
+    <div class="week" aria-label="روزهای هفته">${days.map((d,i)=>`<button data-week="${i}" aria-pressed="${d.checked}">${d.parentElement.textContent}</button>`).join('')}</div>
+    <div class="details">
+      <div class="counter"><label for="draftCount">تعداد نوبت‌ها<small>۲ تا ۶۰ نوبت</small></label><button aria-label="افزایش تعداد">+</button><input id="draftCount" type="number" min="2" max="60" inputmode="numeric" required><button aria-label="کاهش تعداد">−</button></div>
+      <div class="range" aria-live="polite"></div>
+    </div>
+    <footer><button class="ok">تأیید</button><button class="cancel">انصراف</button></footer>`;
+  const q=s=>pop.querySelector(s),count=q('input'),week=[...pop.querySelectorAll('[data-week]')];
+  count.value=f.repeatCount.value;
+  function paint(){
+    for(const b of pop.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+    q('.week').hidden=mode!=='custom';q('.details').hidden=!mode;
+    const draft=new FormData(entry);
+    draft.set('repeatMode',mode);draft.set('repeatCount',count.value);draft.delete('repeatDay');
+    week.forEach((b,i)=>{if(b.getAttribute('aria-pressed')==='true')draft.append('repeatDay',String(i))});
+    const dates=mode&&count.validity.valid?seriesDates(draft):[];
+    q('.ok').disabled=!!mode&&!dates.length;
+    q('.range').textContent=!count.validity.valid?'تعداد را بین ۲ و ۶۰ وارد کن.':dates.length?faNum(dates.length)+' نوبت از '+fmtDate(dates[0])+' تا '+fmtDate(dates.at(-1)):'حداقل یک روز را انتخاب کن.';
+  }
+  count.oninput=paint;
+  count.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();q('.ok').click()}};
+  pop.onclick=e=>{
+    e.stopPropagation();
+    const b=e.target.closest('button');if(!b)return;
+    if(b.matches('.cancel'))return pop.close();
+    if(b.matches('.ok')){
+      f.repeatMode.value=mode;
+      if(mode)f.repeatCount.value=count.value;
+      days.forEach((d,i)=>d.checked=week[i].getAttribute('aria-pressed')==='true');
+      pop.close();entry.previewSeries();f.repeatMode.dispatchEvent(new Event('input',{bubbles:true}));return
+    }
+    if(b.hasAttribute('data-mode'))mode=b.dataset.mode;
+    else if(b.hasAttribute('data-week'))b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));
+    else if(b.closest('.counter'))count.value=Math.min(60,Math.max(2,Math.round(Number(count.value))+(b===q('.counter button')?1:-1)));
+    paint()
+  };
+  pop.onclose=()=>pop.remove();
+  document.body.append(pop);paint();pop.showModal()
+}
 function seriesDates(form){
-  const v=new FormData(form),mode=v.get('repeatMode'),first=v.get('date');
+  const v=form instanceof FormData?form:new FormData(form),mode=v.get('repeatMode'),first=v.get('date');
   if(!mode)return [first];
   const days=mode==='daily'?[0,1,2,3,4,5,6]:mode==='weekly'?[(new Date(first+'T12:00:00Z').getUTCDay()+1)%7]:v.getAll('repeatDay').map(Number);
   return repeatDates(first,days,Number(v.get('repeatCount')));
@@ -1870,9 +1938,9 @@ function modal(type,date,editId,initialTime){
     <div class="note-small" id="eventSpan" aria-live="polite"></div><div id="eventConflict" role="alert"></div>`}
   else{title=editing?'ویرایش یادآور':'یادآور جدید';fields=`<label>عنوان یادآور<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="یادآوری برای…"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}<label>زمان<span class="time-wrap"><button type="button" class="dial-launch" aria-label="انتخاب زمان" aria-haspopup="dialog"></button><input tabindex="-1" class="field" name="time" type="time" value="${esc(editing?.time||'09:00')}"><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label></div>`}
   if(type==='event'||type==='reminder'){
-    if(!editing)fields+='<label>تکرار<select name="repeatMode"><option value="">بدون تکرار</option><option value="daily">هر روز</option><option value="weekly">هر هفته در همین روز</option><option value="custom">روزهای دلخواه هفته</option></select></label>'+
-      '<div id="repeatOptions" hidden><div id="weekChoices" hidden>'+['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map((day,i)=>'<label><input type="checkbox" name="repeatDay" value="'+i+'">'+day+'</label>').join('')+'</div>'+
-      '<label>تعداد کل نوبت‌ها (۲ تا ۶۰)<input class="field" type="number" min="2" max="60" name="repeatCount" value="8" required disabled></label><small id="repeatSummary" aria-live="polite"></small></div>';
+    if(!editing)fields+=`<div><label for="repeatLaunch">تکرار</label><button type="button" class="field" id="repeatLaunch" aria-haspopup="dialog">${ic('calendar',18)}<span></span>${ic('chevL',16)}</button><div hidden><select name="repeatMode"><option value="">بدون تکرار</option><option value="daily">هر روز</option><option value="weekly">هر هفته در همین روز</option><option value="custom">روزهای دلخواه هفته</option></select></div>`+
+      '<div id="repeatOptions" hidden><div hidden><div id="weekChoices" hidden>'+['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map((day,i)=>'<label><input type="checkbox" name="repeatDay" value="'+i+'">'+day+'</label>').join('')+'</div>'+
+      '<label>تعداد کل نوبت‌ها (۲ تا ۶۰)<input class="field" type="number" min="2" max="60" name="repeatCount" value="8" required disabled></label></div><small id="repeatSummary" aria-live="polite"></small></div></div>';
     else if(editing.seriesId)fields+='<small>تغییرات فقط برای همین نوبت ذخیره می‌شود.</small>';
   }
   const dlg=document.getElementById('modal');
@@ -1913,8 +1981,10 @@ function modal(type,date,editId,initialTime){
   const entry=document.getElementById('entryForm');
   if(entry.elements.repeatMode){
     const summary=document.getElementById('repeatSummary');
+    const launch=entry.querySelector('#repeatLaunch');launch.onclick=()=>openRepeat(entry);
     entry.previewSeries=()=>{
       const mode=entry.elements.repeatMode.value;
+      launch.querySelector('span').textContent=entry.elements.repeatMode.selectedOptions[0].textContent;
       document.getElementById('repeatOptions').hidden=!mode;
       document.getElementById('weekChoices').hidden=mode!=='custom';
       entry.elements.repeatCount.disabled=!mode;
