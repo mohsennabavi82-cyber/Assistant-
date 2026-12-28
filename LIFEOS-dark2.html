@@ -498,14 +498,14 @@ html:not([data-phase="boot"]) #lifeBoot,#lifeBoot [hidden],#authGate [hidden],#r
 <defs><linearGradient id="bootBlue"><stop stop-color="#35bdff"/><stop offset="1" stop-color="#a067ff"/></linearGradient></defs>
 <path id="bootPath" pathLength="300" d="M52 28C42 16 35 9 26 9A19 19 0 0 0 26 47C45 47 58 9 78 9A19 19 0 0 1 78 47C69 47 62 40 52 28Z" stroke="url(#bootBlue)"/>
 <use href="#bootPath" stroke="#dcfaff" class="boot-light" stroke-width="3"/></svg>
-<strong dir="ltr">LifeOS</strong><p id="bootText">در حال آماده‌سازی برنامه…</p>
+<strong dir="ltr">LifeOS</strong><p id="bootText"></p>
 <button type="button" class="btn btn-ghost" id="bootRetry" hidden onclick="location.reload()">تلاش دوباره</button></div></div>
 <script>
 window.lifePhase=phase=>{
   document.documentElement.dataset.phase=phase;
   clearTimeout(window.lifeBootTimer);
   if(phase==='boot'){
-    document.getElementById('bootText').textContent='در حال آماده‌سازی برنامه…';
+    document.getElementById('bootText').textContent='';
     document.getElementById('bootRetry').hidden=true;
     window.lifeBootTimer=setTimeout(()=>{
       document.getElementById('bootText').textContent='اتصال طول کشیده. اینترنتت را بررسی کن.';
