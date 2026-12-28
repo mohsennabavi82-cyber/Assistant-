@@ -507,6 +507,39 @@ function parseScheduleInput(raw: string) {
   return { title, date, time };
 }
 
+function slotMinute(value: unknown){
+  const t=String(value??'');
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(t)?Number(t.slice(0,2))*60+Number(t.slice(3)):NaN;
+}
+function slotClock(n: number){
+  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+}
+function eventSlot(e: Record<string,unknown>){
+  const start=slotMinute(e.time),end=slotMinute(e.endTime);
+  return {start,end:end>start?end:Math.min(1440,start+Math.max(5,Math.round(Number(e.duration)||60)))};
+}
+function slotCheck(items: Record<string,unknown>[],candidate: Record<string,unknown>){
+  const {start,end}=eventSlot(candidate);
+  const day=items.filter(e=>e.date===candidate.date && (candidate.id==null || String(candidate.id)!==String(e.id)))
+    .map(e=>({...eventSlot(e),title:String(e.title||'رویداد')}))
+    .filter(x=>Number.isFinite(x.start)).sort((a,b)=>a.start-b.start);
+  const conflicts=day.filter(x=>start<x.end && end>x.start);
+  let next=start;
+  for(const x of day){
+    if(next+end-start<=x.start)break;
+    next=Math.max(next,x.end);
+  }
+  const until=next+end-start;
+  return {conflicts,alternative:conflicts.length && until<1440?{time:slotClock(next),endTime:slotClock(until)}:null};
+}
+function telegramConflict(items: Record<string,unknown>[],candidate: Record<string,unknown>){
+  const {conflicts,alternative}=slotCheck(items,candidate);
+  if(!conflicts.length)return "";
+  const first=conflicts[0];
+  const suggestion=alternative?"\nپیشنهاد برای همان روز از "+alternative.time+" تا "+alternative.endTime:"\nبرای ادامهٔ این روز بازهٔ کافی پیدا نشد.";
+  return ("⚠️ رویداد ثبت نشد. با «"+first.title+"» از "+slotClock(first.start)+" تا "+slotClock(first.end)+" تداخل دارد."+suggestion+"\nبرای ثبت، پیام را با ساعت جدید بفرست.").replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+}
+
 async function addScheduleItem(userId: string, data: Record<string, unknown>, kind: "events" | "reminders", raw: string, chatId: number, endTime?: string) {
   const parsed = parseScheduleInput(raw);
   if (!parsed) return await sendMessage(chatId, "قالب پیام درست نیست. نمونه:\nعنوان | 2026-12-01 | 18:30");
@@ -515,6 +548,10 @@ async function addScheduleItem(userId: string, data: Record<string, unknown>, ki
   }
   const id = Date.now();
   const items = Array.isArray(data[kind]) ? data[kind] as Array<Record<string, unknown>> : [];
+  if(kind==="events" && parsed.time){
+    const warning=telegramConflict(items,{...parsed,endTime});
+    if(warning)return await sendMessage(chatId,warning);
+  }
   items.push({ id, ...parsed, ...(kind === "events" && endTime ? { endTime } : {}), timezone: "Asia/Tehran" });
   data[kind] = items;
   const activity = Array.isArray(data.activity) ? data.activity as unknown[] : [];
