@@ -232,7 +232,12 @@ button{cursor:pointer;background:none;border:0}
 .note-foot{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:11px}
 
 .cal-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.85fr);gap:16px;align-items:start}
-.big-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-layout>.card{min-width:0}
+.big-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.big-grid .bcell{min-width:0;overflow:hidden}
+.big-grid .bcell .chipev{box-sizing:border-box;min-width:0;width:100%;padding-inline:clamp(1px,0.6vw,6px)}
+.cal-layout .day-item .task-copy b{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:480px){.cal-layout .big-grid{gap:3px}.big-grid .bcell{padding-inline:2px}.cal-layout .day-item{gap:6px}}
 .big-grid .cal-dn{font-size:12px}
 .bcell{min-height:74px;padding:7px 8px;border-radius:13px;background:rgba(255,255,255,.035);border:1px solid rgba(150,142,255,.12);text-align:right;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:#dfe2ff;transition:.15s}
 .bcell:hover{background:rgba(255,255,255,.08)}
@@ -677,7 +682,7 @@ function calendarPage(){
   let cells=DAYS.map(n=>`<div class="cal-dn">${n}</div>`).join('')+'<div></div>'.repeat(start);
   for(let d=1;d<=len;d++){
     const ds=isoOf(first,d),ev=data.events.filter(e=>e.date===ds);
-    cells+=`<button class="bcell ${ds===T?'is-today':''} ${ds===selDay?'is-sel':''}" data-day="${ds}">${faNum(d)}${ev.slice(0,1).map(e=>`<span class="chipev">${esc(e.title)}</span>`).join('')}${ev.length>1?`<span class="more">+${faNum(ev.length-1)}</span>`:''}${!ev.length&&hasItems(ds)?'<span class="chipev" style="background:rgba(240,168,28,.15);color:#f6c256">•</span>':''}</button>`;
+    cells+=`<button class="bcell ${ds===T?'is-today':''} ${ds===selDay?'is-sel':''}" data-day="${ds}">${faNum(d)}${ev.slice(0,1).map(e=>`<span class="chipev" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')}${ev.length>1?`<span class="more">+${faNum(ev.length-1)}</span>`:''}${!ev.length&&hasItems(ds)?'<span class="chipev" style="background:rgba(240,168,28,.15);color:#f6c256">•</span>':''}</button>`;
   }
   const items=dayItems(selDay);
   const KL={ev:['رویداد','ev'],rm:['یادآور','rm'],task:['وظیفه','mid']};
