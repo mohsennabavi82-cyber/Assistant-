@@ -358,11 +358,11 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #entryForm .two{align-items:start}
 #eventSpan:empty,#eventConflict:empty{display:none}
 .time-wrap{display:block;position:relative;margin-top:6px}
-:is(#lifeDial,#lifeDate,#lifeRepeat){margin:auto;width:min(350px,calc(100% - 28px));max-height:92dvh;padding:20px;overscroll-behavior:contain;background:radial-gradient(ellipse at 85% 0%,#332c72,transparent 58%),linear-gradient(155deg,#191b49,#0e1030);text-align:center}
-:is(#lifeDial,#lifeDate,#lifeRepeat)::backdrop{background:#05061fc2;backdrop-filter:blur(5px)}
-:is(#lifeDial,#lifeDate,#lifeRepeat) h2{font-size:15px;margin:0 0 15px}
-:is(#lifeDial,#lifeDate,#lifeRepeat) .digits,:is(#lifeDial,#lifeDate,#lifeRepeat) footer,:is(#lifeDial,#lifeDate,#lifeRepeat) .period{display:flex;align-items:center;justify-content:center;gap:8px}
-:is(#lifeDial,#lifeDate,#lifeRepeat) button{color:#d8d9ff;border-radius:12px}
+:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority){margin:auto;width:min(350px,calc(100% - 28px));max-height:92dvh;padding:20px;overscroll-behavior:contain;background:radial-gradient(ellipse at 85% 0%,#332c72,transparent 58%),linear-gradient(155deg,#191b49,#0e1030);text-align:center}
+:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority)::backdrop{background:#05061fc2;backdrop-filter:blur(5px)}
+:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority) h2{font-size:15px;margin:0 0 15px}
+:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority) .digits,:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority) footer,:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority) .period{display:flex;align-items:center;justify-content:center;gap:8px}
+:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority) button{color:#d8d9ff;border-radius:12px}
 #lifeDial .digits{direction:ltr;font-size:26px;color:#aca3ff}
 #lifeDial .digits button{font-size:30px;font-weight:700;width:76px;height:56px;background:#0d1034ab;border:1px solid #9899f533}
 #lifeDial .digits [aria-pressed=true]{background:#7655ff42;border-color:#967dff;color:white;box-shadow:0 0 18px #704aff30}
@@ -375,10 +375,10 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #lifeDial .hand:after,#lifeDial .hand:before{content:"";position:absolute;width:12px;height:12px;left:50%;transform:translate(-50%,-50%);border-radius:50%;background:#76eaff;box-shadow:0 0 13px #40dfff88}
 #lifeDial .hand:after{top:100%}
 #lifeDial .face button{position:absolute;width:16%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;font-weight:600;font-size:16px}
-:is(#lifeDial,#lifeDate,#lifeRepeat) .face [aria-pressed=true],:is(#lifeDial,#lifeDate,#lifeRepeat) .ok{background:linear-gradient(135deg,#906aff,#5641ed);color:white;box-shadow:0 4px 16px #6746ff66}
-:is(#lifeDial,#lifeDate,#lifeRepeat) footer{border-top:1px solid #acaaff21;padding-top:14px}
-:is(#lifeDial,#lifeDate,#lifeRepeat) footer button{font-size:14px;padding:10px 15px}
-:is(#lifeDial,#lifeDate,#lifeRepeat) .ok{min-width:88px}
+:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority) .face [aria-pressed=true],:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority) .ok{background:linear-gradient(135deg,#906aff,#5641ed);color:white;box-shadow:0 4px 16px #6746ff66}
+:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority) footer{border-top:1px solid #acaaff21;padding-top:14px}
+:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority) footer button{font-size:14px;padding:10px 15px}
+:is(#lifeDial,#lifeDate,#lifeRepeat,#lifePriority) .ok{min-width:88px}
 #lifeDial .clear{margin-right:auto;color:#ffafc5}
 #lifeDial .steps{display:flex;justify-content:center;align-items:center;gap:12px;font-size:12px;color:#bbc2eb;margin-bottom:12px}
 #lifeDial .steps button{width:36px;height:34px;background:#8685ff22;font-size:20px}
@@ -516,17 +516,25 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #weekChoices label{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:12px;padding:6px 9px;cursor:pointer}
 #weekChoices input{width:auto;accent-color:var(--p1)}
 #weekChoices label:has(:checked){background:#6850df55;border-color:var(--p1)}
-#repeatLaunch{display:flex;width:100%;margin-top:6px;align-items:center;gap:10px;font-size:14px}
-#repeatLaunch svg{color:#c5bbff}
-#repeatLaunch svg:last-child{margin-right:auto}
-#lifeRepeat .modes{display:grid;gap:8px}
-#lifeRepeat .modes button,#lifeRepeat .week button{background:#101337a8;border:1px solid #9899f536;min-height:44px}
-#lifeRepeat .modes button{display:flex;align-items:center;gap:12px;padding:12px;font-size:14px}
-#lifeRepeat .modes button>svg{color:#b4adff}
-#lifeRepeat .modes span{display:grid;place-items:center;margin-right:auto;border:1px solid #9899f570;border-radius:50%;width:21px;height:21px;color:transparent}
-#lifeRepeat button[aria-pressed=true]{background:linear-gradient(115deg,#5149aa77,#785aff52);border-color:#9780ff;color:white}
-#lifeRepeat button[aria-pressed=true] span{background:#805aff;color:white}
-#lifeRepeat button[aria-pressed=true]>svg{color:#7eeaff}
+:is(#repeatLaunch,#priorityLaunch){display:flex;width:100%;margin-top:6px;align-items:center;gap:10px;font-size:14px}
+:is(#repeatLaunch,#priorityLaunch) svg{color:#c5bbff}
+:is(#repeatLaunch,#priorityLaunch) svg:last-child{margin-right:auto}
+#lifePriority footer{margin-top:18px}
+#lifePriority .modes button{min-height:56px}
+[data-rank=high]{--rank-color:#ff8fa0}
+[data-rank=mid]{--rank-color:#f6c256}
+[data-rank=low]{--rank-color:#4fe0bd}
+[data-rank] .rank-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:color-mix(in srgb,var(--rank-color) 13%,transparent)}
+#priorityLaunch .rank-icon svg,#lifePriority .rank-icon svg{color:var(--rank-color);margin:0}
+#priorityLaunch{padding:0 10px;gap:7px;white-space:nowrap}
+:is(#lifeRepeat,#lifePriority) .modes{display:grid;gap:8px}
+:is(#lifeRepeat,#lifePriority) .modes button,:is(#lifeRepeat,#lifePriority) .week button{background:#101337a8;border:1px solid #9899f536;min-height:44px}
+:is(#lifeRepeat,#lifePriority) .modes button{display:flex;align-items:center;gap:12px;padding:12px;font-size:14px}
+:is(#lifeRepeat,#lifePriority) .modes button>svg{color:#b4adff}
+:is(#lifeRepeat,#lifePriority) .modes span{display:grid;place-items:center;margin-right:auto;border:1px solid #9899f570;border-radius:50%;width:21px;height:21px;color:transparent}
+:is(#lifeRepeat,#lifePriority) button[aria-pressed=true]{background:linear-gradient(115deg,#5149aa77,#785aff52);border-color:#9780ff;color:white}
+:is(#lifeRepeat,#lifePriority) button[aria-pressed=true] span{background:#805aff;color:white}
+:is(#lifeRepeat,#lifePriority) button[aria-pressed=true]>svg{color:#7eeaff}
 #lifeRepeat .week:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}
 #lifeRepeat .week button{flex:1 0 21%;font-size:12px;padding:3px;white-space:nowrap}
 #lifeRepeat .counter{display:flex;align-items:center;gap:5px;margin:15px 0 10px}
@@ -1806,6 +1814,34 @@ function repeatDates(first,days,count){
   }
   return dates;
 }
+function priorityLabel(rank){
+  const level={high:3,mid:2,low:1}[rank];
+  return `<i class="rank-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">${[0,1,2].map(i=>`<rect x="${2+i*6}" y="${12-i*5}" width="4" height="${6+i*5}" rx="1.5" opacity="${i<level?1:.22}"/>`).join('')}</svg></i>${PRI[rank]}`
+}
+function openPriority(entry){
+  const field=entry.elements.priority,launch=entry.querySelector('#priorityLaunch');
+  let chosen=field.value;
+  const pop=document.createElement('dialog');
+  pop.id='lifePriority';pop.className='modal';pop.setAttribute('aria-labelledby','priorityTitle');
+  pop.innerHTML=`<h2 id="priorityTitle">انتخاب اولویت</h2><div class="modes">${Object.keys(PRI).map(rank=>`<button type="button" data-rank="${rank}" aria-pressed="${rank===chosen}">${priorityLabel(rank)}<span>${ic('check',15)}</span></button>`).join('')}</div>
+    <footer><button class="ok">تأیید</button><button class="cancel">انصراف</button></footer>`;
+  pop.onclick=e=>{
+    e.stopPropagation();
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.rank){
+      chosen=b.dataset.rank;
+      for(const row of pop.querySelectorAll('[data-rank]'))row.setAttribute('aria-pressed',String(row===b));
+      return
+    }
+    if(b.matches('.ok')){
+      field.value=chosen;launch.dataset.rank=chosen;
+      launch.innerHTML=priorityLabel(chosen)+ic('chevL',16)
+    }
+    pop.close()
+  };
+  pop.onclose=()=>pop.remove();
+  document.body.append(pop);pop.showModal();pop.querySelector('[aria-pressed=true]').focus()
+}
 function openRepeat(entry){
   const pop=document.createElement('dialog'),f=entry.elements;
   pop.id='lifeRepeat';pop.className='modal';pop.setAttribute('aria-labelledby','repeatHeading');
@@ -1928,7 +1964,7 @@ document.addEventListener('click',e=>{
 });
 function modal(type,date,editId,initialTime){
   const d=date||today(),editing=editId==null?null:(type==='event'?data.events:type==='note'?data.notes:data.reminders).find(x=>String(x.id)===String(editId));let title='',fields='';
-  if(type==='task'){title='افزودن وظیفه';fields=`<label>عنوان وظیفه<input class="field" name="title" required maxlength="100" placeholder="مثلاً تماس با…"></label><div class="two">${jalaliDateField('date','موعد شمسی',d)}<label>اولویت<select name="priority"><option value="mid">معمولی</option><option value="high">مهم</option><option value="low">کم</option></select></label></div>`}
+  if(type==='task'){title='افزودن وظیفه';fields=`<label>عنوان وظیفه<input class="field" name="title" required maxlength="100" placeholder="مثلاً تماس با…"></label><div class="two">${jalaliDateField('date','موعد شمسی',d)}<div><label for="priorityLaunch">اولویت</label><input type="hidden" name="priority" value="mid"><button type="button" class="field" id="priorityLaunch" aria-haspopup="dialog" data-rank="mid">${priorityLabel('mid')}${ic('chevL',16)}</button></div></div>`}
   else if(type==='note'){title=editing?'ویرایش یادداشت':'یادداشت جدید';fields=`<label>عنوان<input class="field" name="title" required maxlength="80" value="${esc(editing?.title||'')}" placeholder="عنوان یادداشت"></label><label>متن<textarea name="body" rows="4" required placeholder="آنچه می‌خواهی به خاطر بسپاری…">${esc(editing?.body||'')}</textarea></label>`}
   else if(type==='event'){title=editing?'ویرایش رویداد':'رویداد جدید';fields=`<label>عنوان رویداد<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="مثلاً جلسه یا قرار"></label>${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}
     <div class="event-hours">
@@ -1979,6 +2015,7 @@ function modal(type,date,editId,initialTime){
     refresh();
   }
   const entry=document.getElementById('entryForm');
+  if(entry.elements.priority)entry.querySelector('#priorityLaunch').onclick=()=>openPriority(entry);
   if(entry.elements.repeatMode){
     const summary=document.getElementById('repeatSummary');
     const launch=entry.querySelector('#repeatLaunch');launch.onclick=()=>openRepeat(entry);
