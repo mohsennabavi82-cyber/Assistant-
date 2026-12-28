@@ -113,6 +113,7 @@ button{cursor:pointer;background:none;border:0}
 .ver{text-align:center;color:var(--dim);font-size:10.5px;margin-top:8px;direction:ltr}
 
 /* ---------- main / topbar ---------- */
+.topbar .head-profile{display:none}
 .main{padding:16px 8px 60px 16px;min-width:0}
 .topbar{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}
 .mini-brand{display:none;align-items:center;gap:8px;font-weight:800;letter-spacing:.8px;font-size:17px;margin-inline-end:auto}
@@ -378,7 +379,18 @@ button{cursor:pointer;background:none;border:0}
   .app{display:block;padding-bottom:84px}
   .sidebar{display:none}
   .main{padding:14px 14px 30px}
-  .mini-brand{display:flex}
+  .topbar{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:44px 44px;isolation:isolate}
+  .topbar::before,.topbar::after{content:"";position:absolute;pointer-events:none;inset-inline:-14px;z-index:-1}
+  .topbar::before{top:-14px;height:65px;background:radial-gradient(ellipse at 50% 115%,#20276388,transparent 65%),linear-gradient(115deg,#090f2b,#040720 55%,#090f2b)}
+  .topbar::after{top:50px;height:1px;background:linear-gradient(90deg,transparent,#5363ca 22%,#5ae8ff 39%,#9176ff 61%,#454da4 85%,transparent);box-shadow:0 0 7px #684bff99}
+  .topbar .mini-brand{display:flex;grid-area:1/2;justify-content:center;justify-self:center;direction:ltr;margin:0;width:100%;height:44px;padding:0;min-width:0}
+  .mini-brand svg{width:min(100%,49vw,218px);height:auto;max-height:40px;transition:transform .18s ease}
+  .mini-brand:active svg{transform:scale(.97)}
+  .topbar #bell,.topbar .head-profile{display:grid;place-items:center;grid-row:1;border-radius:50%;border:1px solid #495fabb0;background:linear-gradient(145deg,#172551aa,#090d26 72%);box-shadow:inset 0 0 8px #4661cc36,0 3px 12px #03092166;color:#f0f3ff}
+  .topbar .head-profile{grid-column:1}
+  .topbar #bell{grid-column:3}
+  .topbar #bell .dot{top:9px;right:9px;background:#ff746e}
+  .topbar .searchpill{grid-area:2/1/3/-1;width:100%;box-sizing:border-box}
   .datebox{display:none}
   .searchpill{order:3;flex:1 1 100%;max-width:none}
   .mobile-nav{display:flex;position:fixed;z-index:20;bottom:0;left:0;right:0;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom));
@@ -482,7 +494,26 @@ button{cursor:pointer;background:none;border:0}
 
   <main class="main">
     <header class="topbar">
-      <button type="button" data-view="about" aria-label="درباره LIFEOS" title="درباره LIFEOS" class="mini-brand"><svg width="34" height="17" viewBox="0 0 56 28" fill="none" stroke="url(#logoGrad)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14c0-5 3.5-8 7-8 7 0 7 16 14 16 3.5 0 7-3 7-8s-3.5-8-7-8c-7 0-7 16-14 16-3.5 0-7-3-7-8z"/></svg>LIFEOS</button>
+      <button type="button" class="icon-btn head-profile" data-view="settings" title="پروفایل و تنظیمات" aria-label="پروفایل و تنظیمات"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4.3"/><path d="M3.3 21a8.7 8.7 0 0 1 17.4 0z"/></svg></button>
+      <button type="button" data-view="about" aria-label="درباره LIFEOS" title="درباره LIFEOS" class="mini-brand">
+        <svg viewBox="0 0 550 80" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="lifeIce" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dfe7fc"/></linearGradient>
+            <linearGradient id="lifeOS" x1="0" y1=".1" x2="1" y2=".6"><stop stop-color="#04e5f3"/><stop offset=".48" stop-color="#228cff"/><stop offset="1" stop-color="#8140f6"/></linearGradient>
+            <linearGradient id="lifeLoop"><stop stop-color="#03f5ea"/><stop offset=".22" stop-color="#04bcef"/><stop offset=".51" stop-color="#1459ee"/><stop offset=".77" stop-color="#6f43fc"/><stop offset="1" stop-color="#ab58ff"/></linearGradient>
+            <linearGradient id="lifeShade" x2="0" y2="1"><stop stop-color="#c1fbff" stop-opacity=".8"/><stop offset=".21" stop-color="#6babff" stop-opacity="0"/><stop offset=".67" stop-color="#151158" stop-opacity=".65"/><stop offset="1" stop-color="#74f2ff" stop-opacity=".25"/></linearGradient>
+            <linearGradient id="lifeFront" x1=".03" y1=".85" x2="1" y2=".12"><stop stop-color="#04ccea"/><stop offset=".42" stop-color="#0a99ff"/><stop offset=".66" stop-color="#3562ee"/><stop offset="1" stop-color="#b476ff"/></linearGradient>
+          </defs>
+          <g fill="none" stroke-width="16">
+            <path stroke="url(#lifeLoop)" d="M78 40C59 59 48 65 34 65A25 25 0 0 1 34 15C64 15 92 65 120 65A25 25 0 0 0 120 15C106 15 95 23 78 40Z"/>
+            <path stroke="url(#lifeShade)" d="M78 40C59 59 48 65 34 65A25 25 0 0 1 34 15C64 15 92 65 120 65A25 25 0 0 0 120 15C106 15 95 23 78 40Z"/>
+            <path stroke="url(#lifeFront)" d="M9 40C9 62 35 76 63 52L94 27C120 4 145 18 145 40"/>
+            <path stroke="#bafaff" stroke-opacity=".55" stroke-width="2.5" d="M5 33C9 7 37 0 58 16M50 52L90 20Q119 -5 141 17"/>
+          </g>
+          <path fill="url(#lifeIce)" d="M184 9h16v49h33v14h-49zM244 9h16v63h-16zM277 9h48v14h-32v12h28v13h-28v24h-16zM338 9h49v14h-33v11h30v13h-30v11h34v14h-50z"/>
+          <path fill="url(#lifeOS)" fill-rule="evenodd" d="M436 6a35 34 0 1 0 0 68 35 34 0 1 0 0-68M436 21a18.5 19 0 1 1 0 38 18.5 19 0 1 1 0-38M544 21l-14 7q-5-9-17-9c-14 0-16 10-4 12l16 3c15 3 21 9 21 19 0 14-13 22-32 22-16 0-29-6-34-18l15-7q5 11 20 11c16 0 19-11 5-13l-16-3c-14-3-21-9-21-19 0-13 12-21 30-21q23 0 31 16Z"/>
+        </svg>
+      </button>
       <button class="icon-btn" id="bell" aria-haspopup="dialog" aria-controls="bellCenter" aria-label="اعلان‌ها"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 1112 0v6l2 2H4z"/><path d="M10 21h4"/></svg><span class="dot" id="bellDot" hidden></span></button>
       <div class="datebox"><b id="dateTxt"></b><small id="clock"></small></div>
       <label class="searchpill"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="globalSearch" type="search" placeholder="جستجو در کارها و یادداشت‌ها…" autocomplete="off"></label>
