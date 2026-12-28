@@ -507,7 +507,7 @@ window.addEventListener('message',e=>{
 function phoneCard(){
   if(!alertPort)return '';
   const enabled=alertStatus.startsWith('on '),exact=alertStatus.endsWith(' exact');
-  return '<section class="card"><h3>اعلان گوشی</h3><p class="note-small">'+(enabled?'اعلان فعال است.':'اجازهٔ اعلان را در تنظیمات گوشی فعال کن.')+' '+(exact?'':'بدون دسترسی به زنگ‌ها و یادآورها ممکن است اعلان دیر برسد.')+' زمان‌ها بر اساس ساعت گوشی هستند. بعد از تغییر برنامه در تلگرام، داشبورد را دوباره باز کن.</p><button class="btn btn-primary" data-phone="test">'+(enabled?'آزمایش اعلان':'فعال کردن اعلان')+'</button> '+(exact?'':'<button class="btn btn-ghost" data-phone="exact">تنظیم زمان دقیق</button>')+'</section>';
+  return '<section class="card"><h3>به‌روزرسانی LIFEOS+</h3><button type="button" class="btn btn-ghost" data-check-update>بررسی نسخهٔ جدید</button></section><section class="card"><h3>اعلان گوشی</h3><p class="note-small">'+(enabled?'اعلان فعال است.':'اجازهٔ اعلان را در تنظیمات گوشی فعال کن.')+' '+(exact?'':'بدون دسترسی به زنگ‌ها و یادآورها ممکن است اعلان دیر برسد.')+' زمان‌ها بر اساس ساعت گوشی هستند. بعد از تغییر برنامه در تلگرام، داشبورد را دوباره باز کن.</p><button class="btn btn-primary" data-phone="test">'+(enabled?'آزمایش اعلان':'فعال کردن اعلان')+'</button> '+(exact?'':'<button class="btn btn-ghost" data-phone="exact">تنظیم زمان دقیق</button>')+'</section>';
 }
 document.addEventListener('click',e=>{const btn=e.target.closest('[data-phone]');if(btn&&e.isTrusted)alertPort?.postMessage(btn.dataset.phone)});
 ['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});
@@ -1054,6 +1054,7 @@ tick();setInterval(tick,20000);
 window.applyLifeosCloudData=(d)=>{alertReady=true;data=d;['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});render()}; nav();render(true);
 })();
 </script>
+<script defer src="./plus-update.js"></script>
 <script type="module" src="./supabase-app.js"></script>
 </body>
 </html>
