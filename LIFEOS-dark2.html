@@ -402,6 +402,7 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 @media(max-width:400px){#entryForm .event-hours{grid-template-columns:1fr}.modal:has(#entryForm) .modal-inner{padding:18px}}
 .jalali-date-toggle:hover{background:rgba(124,92,255,.28);color:#fff}
 #lifeDate .chosen-date{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:#7655ff29;border:1px solid #967dff66;border-radius:14px;color:#f6f5ff;font-size:16px}
+.holiday-reason:not(:empty){margin-top:10px;padding:8px 12px;border-radius:12px;background:#ff789514;border:1px solid #ff879b36;color:#ffafbe;font-size:13px;line-height:1.9;text-align:center;overflow-wrap:anywhere}
 #lifeDate .chosen-date svg,#lifeDate .today-link{color:#7eeaff}
 #lifeDate .month-panel{padding:16px 0}
 .mini-grid,.big-grid,.jalali-picker-grid{position:relative}
@@ -1001,6 +1002,7 @@ function openLifeDate(wrap){
   pop.id='lifeDate';pop.className='modal';pop.setAttribute('aria-labelledby','lifeDateTitle');
   pop.innerHTML=`<h2 id="lifeDateTitle">انتخاب تاریخ</h2>
     <div class="chosen-date" aria-live="polite">${ic('calendar',20)}<strong></strong></div>
+    <div class="holiday-reason" role="status"></div>
     <div class="month-panel"></div>
     <footer><button class="ok">تأیید</button><button class="cancel">انصراف</button><button class="today-link">امروز</button></footer>`;
   const q=s=>pop.querySelector(s),panel=q('.month-panel');
@@ -1009,6 +1011,7 @@ function openLifeDate(wrap){
     const [y,m]=g2j(...iso.split('-').map(Number));
     const day=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'][new Date(iso+'T12:00:00Z').getUTCDay()];
     q('.chosen-date strong').textContent=day+'، '+fmtDate(iso);
+    q('.holiday-reason').textContent=holidayReason(iso);
     renderJalaliPicker(panel,y,m,chosen);
   }
   pop.onclick=e=>{
@@ -1043,15 +1046,28 @@ function openLifeDate(wrap){
 }
 // Iranian public holidays, keyed by Jalali month * 100 + day.
 // https://www.persian-calendar.com/holidays/1405 and calendar-1406.pdf
-const fixedDaysOff=new Set([101,102,103,104,112,113,314,315,1122,1229]);
+const fixedDaysOff=new Map([[101,'آغاز نوروز'],[102,'دومین روز نوروز'],[103,'سومین روز نوروز'],[104,'چهارمین روز نوروز'],[112,'روز جمهوری اسلامی ایران'],[113,'روز طبیعت'],[314,'رحلت امام خمینی (ره)'],[315,'قیام ۱۵ خرداد'],[1122,'پیروزی انقلاب اسلامی ایران'],[1229,'ملی شدن صنعت نفت ایران']]);
+const lunarNames=['شهادت امام علی (ع)','عید فطر','تعطیل دوم عید فطر','شهادت امام جعفر صادق (ع)','عید قربان','عید غدیر خم','تاسوعای حسینی','عاشورای حسینی','اربعین حسینی','رحلت پیامبر اکرم (ص) و شهادت امام حسن مجتبی (ع)','شهادت امام رضا (ع)','شهادت امام حسن عسکری (ع)','میلاد پیامبر اکرم (ص) و امام جعفر صادق (ع)','شهادت حضرت فاطمه زهرا (س)','میلاد امام علی (ع) و روز پدر','مبعث پیامبر اکرم (ص)','نیمهٔ شعبان، میلاد امام زمان (عج)'];
+function lunarDates(keys,offset=0){
+  return new Map(keys.map((key,i)=>[key,lunarNames[(i+offset)%lunarNames.length]]))
+}
 const annualDaysOff={
-  1404:new Set([111,204,316,324,414,415,523,531,602,610,619,903,1013,1027,1115,1220]),
-  1405:new Set([125,306,403,404,513,521,522,530,608,822,1002,1016,1104,1209,1219,1220]),
-  1406:new Set([114,227,304,324,325,503,511,512,520,529,811,921,1005,1023,1128,1208,1209])
+  1404:lunarDates([102,111,112,204,316,324,414,415,523,531,602,610,619,903,1013,1027,1115,1220]),
+  1405:lunarDates([101,102,125,306,314,403,404,513,521,522,530,608,822,1002,1016,1104,1209,1219,1220],1),
+  1406:lunarDates([114,227,304,324,325,503,511,512,520,529,811,921,1005,1023,1128,1208,1209],3)
 };
 function isDayOff(y,m,d,start){
   const key=m*100+d;
   return (start+d)%7===0||fixedDaysOff.has(key)||annualDaysOff[y]?.has(key)
+}
+function holidayReason(iso){
+  const [y,m,d]=g2j(...iso.split('-').map(Number)),key=m*100+d;
+  const lunar=annualDaysOff[y]?.get(key);
+  return [fixedDaysOff.get(key),lunar&&(lunar+(y===1406&&[1208,1209].includes(key)?' (برآوردی)':'')),new Date(iso+'T12:00:00Z').getUTCDay()===5&&'جمعه، تعطیل هفتگی'].filter(Boolean).join(' • ')
+}
+function selectedHoliday(){
+  const [y,m]=g2j(...selDay.split('-').map(Number)),reason=holidayReason(selDay);
+  return reason&&jm.y===y&&jm.m===m?`<div class="holiday-reason" role="status"><b>${fmtDate(selDay)}</b> · ${reason}</div>`:''
 }
 function renderJalaliPicker(picker,year,month,selected){
   const first=j2g(year,month,1),firstDate=new Date(Date.UTC(first[0],first[1]-1,first[2],12));
@@ -1251,7 +1267,7 @@ function calendarPage(){
   const KL={ev:['رویداد','ev'],rm:['یادآور','rm'],task:['وظیفه','mid']};
   const up=data.events.filter(e=>upcomingEvent(e)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,5);
   return head('تقویم زندگی','برنامه‌ها، یادآورها و رویدادها',addBtn('event','رویداد جدید',selDay))+
-  `<div class="cal-layout"><div class="card">${calNav()}<div class="big-grid">${cells}</div></div>
+  `<div class="cal-layout"><div class="card">${calNav()}<div class="big-grid">${cells}</div>${selectedHoliday()}</div>
   <div class="card"><div class="card-head"><h3>${ic('calendar',18)}${fmtDate(selDay)}${selDay===T?' · امروز':''}</h3></div>
     ${items.map(x=>`<div class="day-item"><div class="task-copy"><b ${x.done?'style="text-decoration:line-through;opacity:.6"':''}>${esc(x.t)}</b><small>${x.time?esc(eventClock(x)):'تمام روز'}</small></div><span class="tag ${KL[x.k][1]}">${KL[x.k][0]}</span>${x.k==='ev'?`<button class="icon-ghost" data-edit-event="${x.id}" aria-label="ویرایش رویداد">${ic('edit',16)}</button><button class="icon-ghost" data-del-event="${x.id}" aria-label="حذف رویداد">${ic('trash',16)}</button>`:x.k==='rm'?`<button class="icon-ghost" data-edit-reminder="${x.id}" aria-label="ویرایش یادآور">${ic('edit',16)}</button><button class="icon-ghost" data-del-reminder="${x.id}" aria-label="حذف یادآور">${ic('trash',16)}</button>`:''}</div>`).join('')||'<div class="empty">برنامه‌ای برای این روز ثبت نشده.</div>'}
     <div class="side-title">رویدادهای پیش رو</div>
