@@ -606,11 +606,84 @@ async function sendRecall(data: Record<string, unknown>, chatId: number) {
   await sendMessage(chatId, `یادداشت‌های ذخیره‌شده 🧠\n${body || "هنوز یادداشتی ذخیره نکردی."}`);
 }
 
+const voiceHelp = "🎙 ویس فارسی تا ۶۰ ثانیه بفرست و «تبدیل و ثبت» را بزن.\n• وظیفه خرید کتاب\n• فردا ساعت ۹ صبح یادم بنداز برم بانک\n• فردا از ساعت ۳ تا ۵ کلاس دارم\n• یادداشت ایده برای پروژه";
+async function voiceOffer(chatId:number, msg:any){
+  if(!await userForChat(chatId))return sendMessage(chatId,"ابتدا تلگرام را از تنظیمات LIFEOS وصل کن.");
+  if(!Deno.env.get("GROQ_API_KEY"))return sendMessage(chatId,"تبدیل ویس هنوز راه‌اندازی نشده. فعلاً فرمان را متنی بفرست.");
+  if(msg.voice.duration>60 || msg.voice.file_size>4000000)return sendMessage(chatId,"ویس کوتاه‌تر از ۶۰ ثانیه و زیر ۴ مگابایت بفرست.");
+  await telegram("sendMessage",{chat_id:chatId,reply_parameters:{message_id:msg.message_id},
+    text:"برای تبدیل گفتار به متن، این ویس به Groq فرستاده می‌شود و فرمان شناسایی‌شده در حساب LIFEOS ثبت می‌شود.",
+    reply_markup:{inline_keyboard:[[{text:"🎙 تبدیل و ثبت",callback_data:"voice:save"},{text:"انصراف",callback_data:"voice:cancel"}]]}});
+}
+
+async function registerSpeech(chatId:number,userId:string,raw:string){
+  const text=normalizeReminderText(raw).replace(/[،,؛]+/g," ").replace(/[.؟!]+$/,"").trim();
+  if(!text || text.includes("|") || text.startsWith("/"))return sendMessage(chatId,voiceHelp);
+  const note=text.match(/^(?:یک |یه )?یادداشت(?: کن| بذار| جدید)?[\s:]+(.+)$/);
+  const task=text.match(/^(?:یک |یه )?(?:وظیفه|کار جدید|کار)(?: اضافه کن| ثبت کن| جدید)?[\s:]+(.+)$/);
+  const data=await readDashboard(userId) as Record<string,unknown>;
+  if(note)return addNote(userId,data,note[1].slice(0,65)+" | "+note[1],chatId);
+  if(task)return addTask(userId,data,Array.isArray(data.tasks)?data.tasks:[],task[1],chatId);
+  const command=text.replace(/یاد آور/g,"یادآور").replace(/یادم بندازم/g,"یادم بنداز").replace(/^یادآور(?:ی)?[\s:]+/,"یادم بنداز ").replace(/^رویداد[\s:]+/,"رویداد ");
+  for(const kind of ["event","reminder"] as const){
+    const parsed=parseNaturalReminder(command,kind);
+    if(!parsed.handled)continue;
+    if("error" in parsed)return sendMessage(chatId,parsed.error!);
+    const title=parsed.title.replace(/^رویداد\s*/,"").trim();
+    if(!title)break;
+    return addScheduleItem(userId,data,kind==="event"?"events":"reminders",
+      [title,parsed.date,parsed.time].join(" | "),chatId,parsed.endTime);
+  }
+  return sendMessage(chatId,"فرمان مشخص نبود و چیزی ثبت نشد.\n"+voiceHelp);
+}
+
+async function voiceAction(cb:any){
+  const m=cb.message,chatId=m?.chat?.id,source=m?.reply_to_message;
+  if(m?.chat?.type!=="private" || !chatId || cb.from?.id!==chatId)return;
+  PRIVATE_CHAT_IDS.add(chatId);
+  await telegram("answerCallbackQuery",{callback_query_id:cb.id}).catch(()=>{});
+  const userId=await userForChat(chatId);
+  const cancel=cb.data!=="voice:save" || !userId || !source?.voice?.file_id || source.from?.id!==chatId || Date.now()/1000-m.date>600;
+  const edit=(text:string)=>telegram("editMessageText",{chat_id:chatId,message_id:m.message_id,text,reply_markup:{inline_keyboard:[]}});
+  // Claim the button before downloading. Duplicate callbacks cannot repeat this edit.
+  try{
+    await telegram("editMessageReplyMarkup",{chat_id:chatId,message_id:m.message_id,reply_markup:{inline_keyboard:[]}});
+    await edit(cancel?"لغو شد یا مهلت تمام شد.":"در حال تبدیل ویس…")}catch{return}
+  if(cancel || !userId)return;
+  try{
+    const key=Deno.env.get("GROQ_API_KEY");
+    if(!key)throw Error();
+    const meta=await telegram("getFile",{file_id:source.voice.file_id});
+    if(!meta?.file_path || meta.file_size>4000000)throw Error();
+    const audio=await fetch("https://api.telegram.org/file/bot"+BOT_TOKEN+"/"+meta.file_path,{signal:AbortSignal.timeout(8000),redirect:"error"});
+    if(!audio.ok)throw Error();
+    const blob=await audio.blob();
+    if(!blob.size || blob.size>4000000)throw Error();
+    const form=new FormData();
+    form.set("file",new Blob([blob],{type:"audio/ogg"}),"voice.ogg");
+    form.set("model","whisper-large-v3-turbo");
+    form.set("language","fa");
+    const result=await fetch("https://api.groq.com/openai/v1/audio/transcriptions",{
+      method:"POST",headers:{Authorization:"Bearer "+key},body:form,signal:AbortSignal.timeout(25000)});
+    if(!result.ok){
+      console.warn("voice transcription HTTP",result.status);
+      return await edit(result.status===429?"سهمیهٔ تبدیل صدا پر شده. کمی بعد دوباره بفرست.":"تبدیل صدا انجام نشد. فرمان را متنی بفرست.");
+    }
+    const raw=(await result.json()).text;
+    if(typeof raw!=="string" || !raw.trim() || await userForChat(chatId)!==userId)throw Error();
+    await edit("🎙 "+raw.slice(0,2000));
+    await registerSpeech(chatId,userId,raw);
+  }catch{
+    await sendMessage(chatId,"پردازش ویس کامل نشد. قبل از ارسال مجدد، داشبورد را بررسی کن.").catch(()=>{});
+  }
+}
+
 async function handleCallbackQuery(callback: Record<string, unknown>) {
   const callbackId = typeof callback.id === "string" ? callback.id : "";
   const payload = typeof callback.data === "string" ? callback.data : "";
   const message = callback.message as { chat?: { id?: number } } | undefined;
   const chatId = message?.chat?.id;
+  if(callbackId && (payload==="voice:save" || payload==="voice:cancel"))return await voiceAction(callback);
   if (!callbackId || !chatId || !payload.startsWith("done:")) return;
 
   await telegram("answerCallbackQuery", { callback_query_id: callbackId });
@@ -636,6 +709,10 @@ async function handleMessage(message: Record<string, unknown>) {
   const chatId = chat?.id;
   const rawText = typeof message.text === "string" ? message.text.trim() : "";
   const text = cleanCommand(rawText);
+  if(chatId && chat?.type==="private" && message.voice){
+    PRIVATE_CHAT_IDS.add(chatId);
+    return await voiceOffer(chatId,message);
+  }
   if (!chatId || !text) return;
   if (chat.type === "private") PRIVATE_CHAT_IDS.add(chatId);
   else PRIVATE_CHAT_IDS.delete(chatId);
@@ -654,7 +731,7 @@ async function handleMessage(message: Record<string, unknown>) {
   }
   if (text === "🏠 داشبورد من") return await sendDashboardButton(chatId);
   if (/^(ℹ️ راهنما|\/help)(?:\s|$)/.test(text)) {
-    return await sendMessage(chatId, "از دکمه‌های پایین برای کارها، یادآورها، یادداشت‌ها، تقویم، رویدادها، تحقیق وب و گزارش استفاده کن. برای دستیار هم پیام معمولی بفرست.\nپرسش‌های روز ممکن است جست‌وجوی زنده کنند؛ هر جست‌وجوی انجام‌شده حدود ۰٫۰۰۷ دلار از اعتبار OpenRouter کم می‌کند.\nیادآور طبیعی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم». رویداد طبیعی: «فردا ساعت ۵ جلسه با علی دارم» یا «۱۱ آذر ساعت ۱۵:۳۰ وقت دکتر دارم».\nمیان‌برهای متنی: /task، /done، /remind، /note، /recall، /cal، /event، /research، /report");
+    return await sendMessage(chatId, voiceHelp+"\n\nاز دکمه‌های پایین برای کارها، یادآورها، یادداشت‌ها، تقویم، رویدادها، تحقیق وب و گزارش استفاده کن. برای دستیار هم پیام معمولی بفرست.\nپرسش‌های روز ممکن است جست‌وجوی زنده کنند؛ هر جست‌وجوی انجام‌شده حدود ۰٫۰۰۷ دلار از اعتبار OpenRouter کم می‌کند.\nیادآور طبیعی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم». رویداد طبیعی: «فردا ساعت ۵ جلسه با علی دارم» یا «۱۱ آذر ساعت ۱۵:۳۰ وقت دکتر دارم».\nمیان‌برهای متنی: /task، /done، /remind، /note، /recall، /cal، /event، /research، /report");
   }
 
   const userId = await userForChat(chatId);
