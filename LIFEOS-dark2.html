@@ -351,6 +351,11 @@ button{cursor:pointer;background:none;border:0}
 .event-hours input{padding-inline:8px}
 #eventSpan{margin:0;font-size:12px}
 @media(max-width:360px){.event-hours{grid-template-columns:1fr}}
+#weekChoices:not([hidden]){display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+#weekChoices label{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:12px;padding:6px 9px;cursor:pointer}
+#weekChoices input{width:auto;accent-color:var(--p1)}
+#weekChoices label:has(:checked){background:#6850df55;border-color:var(--p1)}
+#repeatSummary{display:block;color:var(--muted);margin-top:8px}
 .day-clock{margin-top:16px}
 .day-clock .card-head{flex-wrap:wrap;margin-bottom:6px;color:var(--ink)}
 .day-clock .card-head span{font-size:12px;color:var(--muted)}
@@ -619,7 +624,7 @@ function eventClock(item){
   const start=faNumStr(item.time);
   return item.endTime && item.endTime>item.time ? start+' تا '+faNumStr(item.endTime) : start;
 }
-const dayItems=ds=>[...data.events.filter(e=>e.date===ds).map(e=>({k:'ev',id:e.id,t:e.title,time:e.time,endTime:e.endTime})),...data.reminders.filter(r=>r.date===ds).map(r=>({k:'rm',id:r.id,t:r.title,time:r.time})),...data.tasks.filter(t=>t.date===ds).map(t=>({k:'task',t:t.title,time:'',done:t.done,pr:t.priority}))].sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
+const dayItems=ds=>[...data.events.filter(e=>e.date===ds).map(e=>({k:'ev',id:e.id,t:(e.seriesId?'↻ ':'')+e.title,time:e.time,endTime:e.endTime})),...data.reminders.filter(r=>r.date===ds).map(r=>({k:'rm',id:r.id,t:(r.seriesId?'↻ ':'')+r.title,time:r.time})),...data.tasks.filter(t=>t.date===ds).map(t=>({k:'task',t:t.title,time:'',done:t.done,pr:t.priority}))].sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
 function slotMinute(value){
   const t=String(value??'');
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(t)?Number(t.slice(0,2))*60+Number(t.slice(3)):NaN;
@@ -814,6 +819,35 @@ function settingsPage(){
 function refreshBell(){const n=data.reminders.filter(r=>r.date===today()).length;document.getElementById('bellDot').hidden=!n}
 
 /* ---------- modal ---------- */
+function repeatDates(first,days,count){
+  const dates=[];
+  if(!days.length || !Number.isInteger(count) || count<1 || count>60)return dates;
+  for(let i=0;i<420 && dates.length<count;i++){
+    const d=new Date(Date.parse(first+"T12:00:00Z")+i*86400000);
+    if(days.includes((d.getUTCDay()+1)%7))dates.push(d.toISOString().slice(0,10));
+  }
+  return dates;
+}
+function seriesDates(form){
+  const v=new FormData(form),mode=v.get('repeatMode'),first=v.get('date');
+  if(!mode)return [first];
+  const days=mode==='daily'?[0,1,2,3,4,5,6]:mode==='weekly'?[(new Date(first+'T12:00:00Z').getUTCDay()+1)%7]:v.getAll('repeatDay').map(Number);
+  return repeatDates(first,days,Number(v.get('repeatCount')));
+}
+function removeDateItem(key,id){
+  const item=data[key].find(x=>String(x.id)===id);
+  if(!item)return;
+  const future=x=>item.seriesId && x.seriesId===item.seriesId && x.date>=item.date;
+  const remove=all=>{
+    data[key]=data[key].filter(x=>all?!future(x):x!==item);
+    save();render();toast('حذف شد');
+  };
+  if(!item.seriesId)return remove(false);
+  const dlg=document.getElementById('modal'),box=document.getElementById('modalContent');
+  box.innerHTML='<h2>حذف برنامهٔ تکراری</h2><p class="note-small">'+esc(item.title)+' · '+fmtDate(item.date)+'</p><div class="form-grid"><button class="btn btn-ghost">فقط همین نوبت</button><button class="btn btn-ghost" style="color:#ffafbe">این نوبت و نوبت‌های بعدی ('+faNum(data[key].filter(future).length)+')</button><button class="btn btn-primary">انصراف</button></div>';
+  box.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{dlg.close();if(i<2)remove(i===1)});
+  dlg.showModal();
+}
 function modal(type,date,editId,initialTime){
   const d=date||today(),editing=editId==null?null:(type==='event'?data.events:type==='note'?data.notes:data.reminders).find(x=>String(x.id)===String(editId));let title='',fields='';
   if(type==='task'){title='افزودن وظیفه';fields=`<label>عنوان وظیفه<input class="field" name="title" required maxlength="100" placeholder="مثلاً تماس با…"></label><div class="two">${jalaliDateField('date','موعد شمسی',d)}<label>اولویت<select name="priority"><option value="mid">معمولی</option><option value="high">مهم</option><option value="low">کم</option></select></label></div>`}
@@ -825,6 +859,12 @@ function modal(type,date,editId,initialTime){
     </div>
     <div class="note-small" id="eventSpan" aria-live="polite"></div><div id="eventConflict" role="alert"></div>`}
   else{title=editing?'ویرایش یادآور':'یادآور جدید';fields=`<label>عنوان یادآور<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="یادآوری برای…"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}<label>زمان<input class="field" name="time" type="time" value="${esc(editing?.time||'09:00')}"></label></div>`}
+  if(type==='event'||type==='reminder'){
+    if(!editing)fields+='<label>تکرار<select name="repeatMode"><option value="">بدون تکرار</option><option value="daily">هر روز</option><option value="weekly">هر هفته در همین روز</option><option value="custom">روزهای دلخواه هفته</option></select></label>'+
+      '<div id="repeatOptions" hidden><div id="weekChoices" hidden>'+['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map((day,i)=>'<label><input type="checkbox" name="repeatDay" value="'+i+'">'+day+'</label>').join('')+'</div>'+
+      '<label>تعداد کل نوبت‌ها (۲ تا ۶۰)<input class="field" type="number" min="2" max="60" name="repeatCount" value="8" required disabled></label><small id="repeatSummary" aria-live="polite"></small></div>';
+    else if(editing.seriesId)fields+='<small>تغییرات فقط برای همین نوبت ذخیره می‌شود.</small>';
+  }
   const dlg=document.getElementById('modal');
   document.getElementById('modalContent').innerHTML=`<form id="entryForm"><h2>${title}</h2><div class="form-grid">${fields}</div><div class="form-actions"><button class="btn btn-primary">ذخیره</button><button type="button" class="btn btn-ghost" id="cancelModal">انصراف</button></div></form>`;
   if(type==='event'){
@@ -843,7 +883,7 @@ function modal(type,date,editId,initialTime){
         ? 'مدت رویداد '+[diff>=60?faNum(Math.floor(diff/60))+' ساعت':'',diff%60?faNum(diff%60)+' دقیقه':''].filter(Boolean).join(' و ')
         : 'بدون ساعت پایان، یک ساعت برای رویداد در نظر گرفته می‌شود.');
       if(invalid || !time.value)return false;
-      const {conflicts,alternative}=slotCheck(data.events,{id:editing?.id,date:form.elements.namedItem('date').value,time:time.value,endTime:endTime.value,duration:editing?.endTime?undefined:editing?.duration});
+      const {conflicts,alternative}=slotCheck(data.events,{id:editing?.id,date:seriesDates(form)[0],time:time.value,endTime:endTime.value,duration:editing?.endTime?undefined:editing?.duration});
       if(!conflicts.length)return true;
       warning.textContent='تداخل با '+conflicts.map(x=>'«'+x.title+'» '+faNumStr(slotClock(x.start)+' تا '+slotClock(x.end))).join('، ');
       if(alternative){
@@ -860,10 +900,40 @@ function modal(type,date,editId,initialTime){
     form.addEventListener('change',refresh);
     refresh();
   }
+  const entry=document.getElementById('entryForm');
+  if(entry.elements.repeatMode){
+    const summary=document.getElementById('repeatSummary');
+    entry.previewSeries=()=>{
+      const mode=entry.elements.repeatMode.value;
+      document.getElementById('repeatOptions').hidden=!mode;
+      document.getElementById('weekChoices').hidden=mode!=='custom';
+      entry.elements.repeatCount.disabled=!mode;
+      if(!mode)return;
+      const dates=seriesDates(entry);
+      summary.textContent=dates.length?faNum(dates.length)+' نوبت از '+fmtDate(dates[0])+' تا '+fmtDate(dates.at(-1)):'روزهای هفته و تعداد نوبت‌ها را مشخص کن.';
+    };
+    entry.addEventListener('input',entry.previewSeries);
+    entry.addEventListener('change',entry.previewSeries);
+    entry.previewSeries();
+  }
   dlg.showModal();
   document.getElementById('cancelModal').onclick=()=>dlg.close();
   document.getElementById('entryForm').onsubmit=e=>{
     e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget)),id=Date.now(),ti=v.title.trim();
+    if(v.repeatMode){
+      const dates=seriesDates(e.currentTarget);
+      if(!dates.length || !v.time || !ti){toast('عنوان، زمان، تعداد و روزهای تکرار را مشخص کن');return}
+      const event=type==='event',seriesId=crypto.randomUUID();
+      const rows=dates.map((date,i)=>({id:id*100+i,title:ti,date,time:v.time,seriesId,
+        ...(event&&v.endTime?{endTime:v.endTime}:{}),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Tehran'}));
+      if(event)for(const row of rows){
+        const hit=slotCheck(data.events,row).conflicts[0];
+        if(hit){document.getElementById('eventConflict').textContent='تداخل در '+fmtDate(row.date)+' با «'+hit.title+'». هیچ نوبتی ذخیره نشد.';return}
+      }
+      data[event?'events':'reminders'].push(...rows);
+      log(type,'تکرار '+ti+' · '+faNum(rows.length)+' نوبت');
+      save();dlg.close();render();toast(faNum(rows.length)+' نوبت ثبت شد');return;
+    }
     if(type==='task'){data.tasks.unshift({id,title:ti,date:v.date,priority:v.priority,done:false});log('task','کار جدید: '+ti)}
     if(type==='note'){if(editing){Object.assign(editing,{title:ti,body:v.body.trim()});log('note','ویرایش یادداشت: '+ti)}else{data.notes.unshift({id,title:ti,body:v.body.trim(),date:today()});log('note','یادداشت جدید: '+ti)}}
     if(type==='event'){
@@ -887,14 +957,14 @@ document.addEventListener('click',e=>{
   if(!c('.jalali-date-wrap'))document.querySelectorAll('.jalali-picker').forEach(p=>p.hidden=true);
   if(el=c('[data-jalali-toggle]')){const wrap=el.closest('.jalali-date-wrap'),picker=wrap.querySelector('[data-jalali-picker]');if(picker.hidden){document.querySelectorAll('.jalali-picker').forEach(p=>p.hidden=true);const iso=wrap.querySelector('input[type="hidden"]').value,[gy,gm,gd]=iso.split('-').map(Number),[jy,jm]=g2j(gy,gm,gd);renderJalaliPicker(picker,jy,jm,iso);picker.hidden=false}else picker.hidden=true;return}
   if(el=c('[data-jalali-step]')){const picker=el.closest('[data-jalali-picker]'),wrap=el.closest('.jalali-date-wrap'),iso=wrap.querySelector('input[type="hidden"]').value;let year=Number(picker.dataset.year),month=Number(picker.dataset.month)+Number(el.dataset.jalaliStep);if(month<1){month=12;year--}if(month>12){month=1;year++}renderJalaliPicker(picker,year,month,iso);return}
-  if(el=c('[data-jalali-day]')){const wrap=el.closest('.jalali-date-wrap'),iso=el.dataset.jalaliDay,[gy,gm,gd]=iso.split('-').map(Number),[jy,jm,jd]=g2j(gy,gm,gd);wrap.querySelector('input[type="hidden"]').value=iso;wrap.querySelector('.jalali-date-display').value=`${faNum(jy)}/${faNum(String(jm).padStart(2,'0'))}/${faNum(String(jd).padStart(2,'0'))}`;wrap.querySelector('[data-jalali-picker]').hidden=true;wrap.closest('form')?.checkSlot?.();return}
+  if(el=c('[data-jalali-day]')){const wrap=el.closest('.jalali-date-wrap'),iso=el.dataset.jalaliDay,[gy,gm,gd]=iso.split('-').map(Number),[jy,jm,jd]=g2j(gy,gm,gd);wrap.querySelector('input[type="hidden"]').value=iso;wrap.querySelector('.jalali-date-display').value=`${faNum(jy)}/${faNum(String(jm).padStart(2,'0'))}/${faNum(String(jd).padStart(2,'0'))}`;wrap.querySelector('[data-jalali-picker]').hidden=true;wrap.closest('form')?.checkSlot?.();wrap.closest("form")?.previewSeries?.();return}
   if(el=c('[data-view]')){setView(el.dataset.view);return}
   if(el=c('[data-add]')){modal(el.dataset.add,el.dataset.date);return}
   if(el=c('[data-hour]')){modal('event',selDay,null,slotClock(Number(el.dataset.hour)*60));return}
   if(el=c('[data-edit-event]')){modal('event',null,el.dataset.editEvent);return}
-  if(el=c('[data-del-event]')){const id=el.dataset.delEvent;data.events=data.events.filter(ev=>String(ev.id)!==String(id));save();render();toast('رویداد حذف شد');return}
+  if(el=c('[data-del-event]')){removeDateItem('events',el.dataset.delEvent);return}
   if(el=c('[data-edit-reminder]')){modal('reminder',null,el.dataset.editReminder);return}
-  if(el=c('[data-del-reminder]')){const id=el.dataset.delReminder;data.reminders=data.reminders.filter(r=>String(r.id)!==String(id));save();render();toast('یادآور حذف شد');return}
+  if(el=c('[data-del-reminder]')){removeDateItem('reminders',el.dataset.delReminder);return}
   if(c('[data-go-search]')){const s=document.getElementById('globalSearch');window.scrollTo({top:0,behavior:'smooth'});s.focus();return}
   if(el=c('[data-del-task]')){const t=data.tasks.find(x=>String(x.id)===el.dataset.delTask);data.tasks=data.tasks.filter(x=>String(x.id)!==el.dataset.delTask);save();render();toast('وظیفه حذف شد');return}
   if(el=c('[data-edit-note]')){modal('note',null,el.dataset.editNote);return}
