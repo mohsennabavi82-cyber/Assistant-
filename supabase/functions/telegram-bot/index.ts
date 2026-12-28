@@ -616,15 +616,22 @@ async function voiceOffer(chatId:number, msg:any){
     reply_markup:{inline_keyboard:[[{text:"🎙 تبدیل و ثبت",callback_data:"voice:save"},{text:"انصراف",callback_data:"voice:cancel"}]]}});
 }
 
-async function registerSpeech(chatId:number,userId:string,raw:string){
-  const text=normalizeReminderText(raw).replace(/[،,؛]+/g," ").replace(/[.؟!]+$/,"").trim();
+async function registerSpeech(chatId:number,userId:string,raw:string,choice=""){
+  const text=normalizeReminderText(raw.normalize("NFKC")).replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/[،,؛]+/g," ").replace(/[.؟!]+$/,"").replace(/\s+/g," ").replace(/^(?:سلام |لطفا |برام |می خواهم |می خوام |میخوام )+/,"").trim();
   if(!text || text.includes("|") || text.startsWith("/"))return sendMessage(chatId,voiceHelp);
-  const note=text.match(/^(?:یک |یه )?یادداشت(?: کن| بذار| جدید)?[\s:]+(.+)$/);
-  const task=text.match(/^(?:یک |یه )?(?:وظیفه|کار جدید|کار)(?: اضافه کن| ثبت کن| جدید)?[\s:]+(.+)$/);
+  const note=text.replace(/^یاد داشت/,"یادداشت").match(/^(?:یک |یه )?یادداشت(?: کن| بذار| جدید)?[\s:]+(.+)$/);
+  const task=text.match(/^(?:یک |یه )?(?:وظیفه|تسک|کار جدید|کار)(?: اضافه کن| ثبت کن| جدید)?[\s:]+(.+)$/);
   const data=await readDashboard(userId) as Record<string,unknown>;
+  if(choice==="note")return addNote(userId,data,text.slice(0,65)+" | "+text,chatId);
+  if(choice==="task")return addTask(userId,data,Array.isArray(data.tasks)?data.tasks:[],text,chatId);
   if(note)return addNote(userId,data,note[1].slice(0,65)+" | "+note[1],chatId);
   if(task)return addTask(userId,data,Array.isArray(data.tasks)?data.tasks:[],task[1],chatId);
-  const command=text.replace(/یاد آور/g,"یادآور").replace(/یادم بندازم/g,"یادم بنداز").replace(/^یادآور(?:ی)?[\s:]+/,"یادم بنداز ").replace(/^رویداد[\s:]+/,"رویداد ");
+  let command=text.replace(/ساعتِ?/g,"ساعت").replace(/کلا س|ک لاس|کلا ص|کلاص|کلاسس/g,"کلاس").replace(/یاد\s*آور(?:ی)?\s*کن|یادم\s*(?:بندازید|بندازم|بنداز|بینداز)|به من یادآوری کن/g,"یادم بنداز").replace(/(?<![\d-])(\d{1,2})\s*[-–]\s*(?=\d{1,2}(?:\s|$))/g,"$1 تا ").replace(/یاد آور/g,"یادآور").replace(/یادم بندازم/g,"یادم بنداز").replace(/^یادآور(?:ی)?[\s:]+/,"یادم بنداز ").replace(/^رویداد[\s:]+/,"رویداد ");
+  if(choice==="event")command="رویداد "+command;
+  else if(choice==="reminder")command="یادم بنداز "+command;
+  else if(!/یادم|یادآور|آلارم|هشدار|زنگ/.test(command) &&
+    /(?:ساعت\s*|از\s+)(?:\d{1,2}(?::\d\d)?|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?: و نیم)?\s*تا\s*(?:ساعت\s*)?(?:\d|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)/.test(command))
+    command="رویداد "+command.replace(/^رویداد\s*/,"");
   for(const kind of ["event","reminder"] as const){
     const parsed=parseNaturalReminder(command,kind);
     if(!parsed.handled)continue;
@@ -634,7 +641,12 @@ async function registerSpeech(chatId:number,userId:string,raw:string){
     return addScheduleItem(userId,data,kind==="event"?"events":"reminders",
       [title,parsed.date,parsed.time].join(" | "),chatId,parsed.endTime);
   }
-  return sendMessage(chatId,"فرمان مشخص نبود و چیزی ثبت نشد.\n"+voiceHelp);
+  if(choice)return sendMessage(chatId,voiceHelp);
+  return sendMessage(chatId,"این ویس را کجا ثبت کنم؟\n"+raw.slice(0,2000),{reply_markup:{inline_keyboard:[
+    [{text:"✅ وظیفه",callback_data:"pick:task"},{text:"📝 یادداشت",callback_data:"pick:note"}],
+    [{text:"📅 رویداد",callback_data:"pick:event"},{text:"⏰ یادآور",callback_data:"pick:reminder"}],
+    [{text:"انصراف",callback_data:"pick:cancel"}]
+  ]}});
 }
 
 async function voiceAction(cb:any){
@@ -683,6 +695,22 @@ async function handleCallbackQuery(callback: Record<string, unknown>) {
   const payload = typeof callback.data === "string" ? callback.data : "";
   const message = callback.message as { chat?: { id?: number } } | undefined;
   const chatId = message?.chat?.id;
+  if(callbackId && chatId && /^pick:(task|note|event|reminder|cancel)$/.test(payload)){
+    const msg=callback.message as any;
+    if(msg.chat.type!=="private" || (callback.from as any)?.id!==chatId)return;
+    await telegram("answerCallbackQuery",{callback_query_id:callbackId}).catch(()=>{});
+    const prefix="این ویس را کجا ثبت کنم؟\n";
+    if(!msg.text?.startsWith(prefix))return;
+    try{
+      await telegram("editMessageReplyMarkup",{chat_id:chatId,message_id:msg.message_id,reply_markup:{inline_keyboard:[]}});
+    }catch{return}
+    PRIVATE_CHAT_IDS.add(chatId);
+    if(payload==="pick:cancel")return sendMessage(chatId,"لغو شد.");
+    if(Date.now()/1000-msg.date>600)return sendMessage(chatId,"مهلت انتخاب تمام شده. دوباره ویس بفرست.");
+    const uid=await userForChat(chatId);
+    if(!uid)return sendMessage(chatId,"ابتدا حساب تلگرام را وصل کن.");
+    return registerSpeech(chatId,uid,msg.text.slice(prefix.length),payload.slice(5));
+  }
   if(callbackId && (payload==="voice:save" || payload==="voice:cancel"))return await voiceAction(callback);
   if (!callbackId || !chatId || !payload.startsWith("done:")) return;
 
