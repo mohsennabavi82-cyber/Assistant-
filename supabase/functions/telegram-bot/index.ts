@@ -345,14 +345,19 @@ function persianToGregorian(year: number, month: number, day: number) {
 }
 
 function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminder") {
-  let text = normalizeReminderText(raw.normalize("NFKC")).replace(/[\u064B-\u065F\u0670ـ]/g,"");
+  let text = normalizeReminderText(raw.normalize("NFKC")).replace(/[\u064B-\u065F\u0670ـ]/g,"")
+    .replace(/(?<!\p{L})شیش(?=و\s*نیم|صبح|عصر|شب|[^\p{L}]|$)/gu,"شش ")
+    .replace(/ساعت\s*شیش(?!\p{L})/gu,"ساعت شش")
+    .replace(/(?<!\p{L})باش\s+گاه(?!\p{L})/gu,"باشگاه")
+    .replace(/(شش|شیش|[0-9])\s*و\s*نیم(?!\p{L})/gu,"$1 و نیم").replace(/\s+/g," ").trim();
   // Extract the complete weekday before matching hours or ranges.
   const dayMatch = text.match(/(?<![\p{L}\d])(?:(?:روز\s+)?(یک|یه|دو|سه|چهار|چار|پنج|[1-5])?\s*شنب[هۀ]|(?:روز\s+)?جمعه)(?:\s+(هفته\s+(?:بعد|آینده)|بعدی|آینده|این هفته|بعد))?(?![\p{L}\d])/u);
   const dayNumbers:Record<string,number>={یک:1,یه:1,دو:2,سه:3,چهار:4,چار:4,پنج:5};
   const weekday=dayMatch ? (dayMatch[0].includes("جمعه") ? 6 : dayNumbers[dayMatch[1]] ?? Number(dayMatch[1]||0)) : null;
   if(dayMatch)text=text.replace(dayMatch[0]," ").replace(/\s+/g," ").trim();
   const reminderCue = /یادم\s*(?:بنداز|بیار)|(?:برام|برای\s*من|به\s*من)?\s*یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره|(?:آلارم|زنگ|هشدار)(?:\s+(?:بذار|بگذار|تنظیم\s*کن|ثبت\s*کن))?/;
-  const cue = kind === "event" ? /رویداد|جلسه|قرار|ملاقات|وقت\s*(?:دکتر|قرار)|عروسی|مهمانی|کلاس|مصاحبه|سفر|دورهمی/ : reminderCue;
+  const gymEvent = /باشگاه/.test(text) && /ساعت|دارم|داریم|میرم|می\s*روم|برم|صبح|عصر|شب/.test(text);
+  const cue = kind === "event" ? gymEvent ? /باشگاه/ : /رویداد|جلسه|قرار|ملاقات|وقت\s*(?:دکتر|قرار)|عروسی|مهمانی|کلاس|مصاحبه|سفر|دورهمی/ : reminderCue;
   if (kind === "event" && reminderCue.test(text)) return { handled: false as const };
 
   const numberWords: Record<string, number> = {
@@ -401,7 +406,7 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
   const numberClock = timeSearchText.match(/ساعت\s*(\d{1,2})(?:(?:\s*[:٫.]\s*(\d{1,2}))|(?:\s*و\s*(نیم)))?/);
   const wordClock = timeSearchText.match(/ساعت\s*(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?/);
   const bareNumberClock = timeSearchText.match(/(\d{1,2})(?:(?:\s*[:٫.]\s*(\d{1,2}))|(?:\s*و\s*(نیم)))?/);
-  const bareWordClock = timeSearchText.match(/(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?/);
+  const bareWordClock = timeSearchText.match(/(?<!\p{L})(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?(?!\p{L})/u);
   let timeMatch = numberClock || wordClock || bareNumberClock || bareWordClock;
   if (!timeMatch) return { handled: true as const, error: kind === "event" ? "ساعت رویداد را هم بگو؛ مثلاً «فردا ساعت ۵ جلسه با علی دارم»." : "ساعت را هم بگو؛ مثلاً «۱۱ آذر ساعت ۳ یادم بنداز برم بانک»." };
   let hour = 0, minute = 0;
