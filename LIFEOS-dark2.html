@@ -385,10 +385,12 @@ button{cursor:pointer;background:none;border:0}
   .topbar .mini-brand{display:flex;grid-area:1/2;justify-content:center;justify-self:center;direction:ltr;margin:0;width:100%;height:44px;padding:0;min-width:0}
   .mini-brand svg{width:min(85.5%,41.8vw,186.2px);height:auto;max-height:40px;transition:transform .18s ease}
   .mini-brand:active svg{transform:scale(.97)}
-  .topbar #bell,.topbar .head-profile{display:grid;place-items:center;grid-row:1;border-radius:50%;border:1px solid #c9b2f6d9;background:radial-gradient(ellipse at 30% 0%,#e0cfff38,transparent 58%),linear-gradient(145deg,#b399ed52,#9184cc42 62%,#bc9def61);box-shadow:inset 0 1px 2px #f4edff80,inset 0 0 8px #c5a5ff70,inset 0 -2px 5px #a88ded38,0 3px 10px #08092438;color:#fcf9ff}
+  .topbar .head-profile{display:grid;place-items:center;grid-row:1;border-radius:50%;border:1px solid #c9b2f6d9;background:radial-gradient(ellipse at 30% 0%,#e0cfff38,transparent 58%),linear-gradient(145deg,#b399ed52,#9184cc42 62%,#bc9def61);box-shadow:inset 0 1px 2px #f4edff80,inset 0 0 8px #c5a5ff70,inset 0 -2px 5px #a88ded38,0 3px 10px #08092438;color:#fcf9ff}
   .topbar .head-profile{grid-column:1}
-  .topbar #bell{grid-column:3}
-  .topbar #bell .dot{top:9px;right:9px;background:#ff746e}
+  #mobileItems{display:contents}
+  #mobileNav button{flex:1;min-width:0;padding-inline:2px;min-height:44px}
+  #mobileNav #bell{position:relative}
+  #mobileNav #bellDot{position:absolute;top:4px;left:calc(50% + 4px);width:7px;height:7px;border-radius:50%;background:#ff746e;box-shadow:0 0 7px #ff746e88}
   .topbar .searchpill{grid-area:2/1/3/-1;width:100%;box-sizing:border-box}
   .datebox{display:none}
   .searchpill{order:3;flex:1 1 100%;max-width:none}
@@ -484,6 +486,7 @@ button{cursor:pointer;background:none;border:0}
       <strong>LIFEOS</strong><small>Your Personal AI Assistant</small>
     </button>
     <nav class="nav" id="sideNav"></nav>
+    <button class="nav-btn" id="desktopBell" aria-haspopup="dialog" aria-controls="bellCenter"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 1112 0v6l2 2H4z"/><path d="M10 21h4"/></svg>اعلان‌ها<span id="desktopBellDot" hidden style="width:7px;height:7px;border-radius:50%;background:#ff746e"></span></button>
     <div class="side-foot">
       <div class="profile"><div class="avatar" id="avatar">m</div><div><b id="uname">mohsen</b><small>آنلاین</small></div></div>
       <button class="logout" data-logout><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg>خروج</button>
@@ -513,7 +516,7 @@ button{cursor:pointer;background:none;border:0}
           <path fill="url(#lifeOS)" fill-rule="evenodd" d="M436 6a35 34 0 1 0 0 68 35 34 0 1 0 0-68M436 21a18.5 19 0 1 1 0 38 18.5 19 0 1 1 0-38M544 21l-14 7q-5-9-17-9c-14 0-16 10-4 12l16 3c15 3 21 9 21 19 0 14-13 22-32 22-16 0-29-6-34-18l15-7q5 11 20 11c16 0 19-11 5-13l-16-3c-14-3-21-9-21-19 0-13 12-21 30-21q23 0 31 16Z"/>
         </svg>
       </button>
-      <button class="icon-btn" id="bell" aria-haspopup="dialog" aria-controls="bellCenter" aria-label="اعلان‌ها"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 1112 0v6l2 2H4z"/><path d="M10 21h4"/></svg><span class="dot" id="bellDot" hidden></span></button>
+
       <div class="datebox"><b id="dateTxt"></b><small id="clock"></small></div>
       <label class="searchpill"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="globalSearch" type="search" placeholder="جستجو در کارها و یادداشت‌ها…" autocomplete="off"></label>
     </header>
@@ -523,13 +526,15 @@ button{cursor:pointer;background:none;border:0}
     <section id="calendar" class="page"></section>
     <section id="notes" class="page"></section>
     <section id="analytics" class="page"></section>
-    <section id="research" class="page"></section>
+
     <section id="settings" class="page"></section>
     <section id="about" class="page"></section>
   </main>
 </div>
 
-<nav class="mobile-nav" id="mobileNav"></nav>
+<nav class="mobile-nav" id="mobileNav"><span id="mobileItems"></span>
+      <button id="bell" aria-haspopup="dialog" aria-controls="bellCenter" aria-label="اعلان‌ها"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 1112 0v6l2 2H4z"/><path d="M10 21h4"/></svg><span class="dot" id="bellDot" hidden></span>اعلان‌ها</button>
+</nav>
 <div class="toast" id="toast" role="status"></div>
 <dialog class="modal" id="modal"><div class="modal-inner" id="modalContent"></div></dialog>
 <dialog class="modal" id="bellCenter" aria-labelledby="bcTitle"><div class="modal-inner">
@@ -570,7 +575,7 @@ const ICON={
   alert:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>'
 };
 const ic=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
-const NAV=[['dashboard','home','داشبورد','داشبورد'],['tasks','tasks','کارها و وظایف','وظایف'],['calendar','calendar','تقویم','تقویم'],['notes','note','حافظه شخصی','یادداشت'],['analytics','chart','گزارش‌ها','گزارش'],['research','search','تحقیق وب','تحقیق'],['settings','settings','تنظیمات','تنظیم']];
+const NAV=[['dashboard','home','داشبورد','داشبورد'],['tasks','tasks','کارها و وظایف','وظایف'],['calendar','calendar','تقویم','تقویم'],['notes','note','حافظه شخصی','یادداشت'],['analytics','chart','گزارش‌ها','گزارش'],['settings','settings','تنظیمات','تنظیم']];
 const titles=Object.fromEntries(NAV.map(x=>[x[0],x[2]]));
 const PRI={high:'مهم',mid:'معمولی',low:'کم‌اولویت'};
 const MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
@@ -645,7 +650,7 @@ const calNav=()=>`<div class="cal-nav"><button class="cal-arrow" data-month="-1"
 /* ---------- nav ---------- */
 function nav(){
   document.getElementById('sideNav').innerHTML=NAV.map(([id,icon,label])=>`<button class="nav-btn ${current===id?'active':''}" data-view="${id}">${ic(icon,19)}${label}</button>`).join('');
-  document.getElementById('mobileNav').innerHTML=NAV.map(([id,icon,,short])=>`<button class="${current===id?'active':''}" data-view="${id}">${ic(icon,20)}${short}</button>`).join('');
+  document.getElementById('mobileItems').innerHTML=NAV.filter(([id])=>id!=='settings').map(([id,icon,,short])=>`<button class="${current===id?'active':''}" data-view="${id}">${ic(icon,20)}${short}</button>`).join('');
 }
 function setView(id){current=id;window.applyLifeosCloudData=(d)=>{alertReady=true;data=d;['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});render()}; nav();render(true);window.scrollTo({top:0,behavior:'smooth'})}
 window.lifeosSetDisplayName=(name)=>{USER=String(name||'دوست').trim().slice(0,60)||'دوست';const u=document.getElementById('uname'),a=document.getElementById('avatar'),g=document.querySelector('.hero-text h2'),n=document.getElementById('settingsName');if(u)u.textContent=USER;if(a)a.textContent=USER.charAt(0);if(g)g.innerHTML=`سلام <bdi>${esc(USER)}</bdi>! 👋`;if(n)n.value=USER};
@@ -689,7 +694,7 @@ function dashboard(){
   const remActive=data.reminders.filter(r=>r.date>=T).length;
   return `<div class="dash">
   <div class="card c-hero hero">${heroBg}
-    <div class="hero-text"><h2>سلام <bdi>${esc(USER)}</bdi>! 👋</h2><p>آماده‌ام تا به تو در مدیریت بهتر زندگی کمک کنم.</p><button class="btn-hero" data-view="research">درخواست جدید ${ic('chevL',16)}</button></div>
+    <div class="hero-text"><h2>سلام <bdi>${esc(USER)}</bdi>! 👋</h2><p>آماده‌ام تا به تو در مدیریت بهتر زندگی کمک کنم.</p></div>
     ${robotSvg}
   </div>
   <div class="card c-ring ring-card deco"><h3>پیشرفت کلی شما</h3>
@@ -914,10 +919,7 @@ async function loadSmartSuggestion(){
     if(requestId===smartSuggestionRequest&&document.getElementById('smartSuggestion'))target.textContent=err.message||'پیشنهاد آماده نشد. دوباره تلاش کن.';
   }
 }
-function researchPage(){
-  return head('دستیار هوشمند','پرسش‌ها و پاسخ‌های هوشمند')+
-  `<div class="card deco"><form id="researchForm" class="form-grid"><label>سؤال تحقیق<textarea id="researchQuestion" rows="4" maxlength="300" placeholder="مثلاً: تازه‌ترین روش‌های مدیریت زمان چیست؟"></textarea></label><p class="note-small">برای هر درخواست حداکثر یک جست‌وجوی وب انجام می‌شود. هزینهٔ Exa در OpenRouter حدود ۰٫۰۰۷ دلار برای هر جست‌وجوی انجام‌شده است و از اعتبار OpenRouter کم می‌شود.</p><div class="form-actions"><button class="btn btn-primary">${ic('search',16)}جست‌وجو و پاسخ</button></div></form><div id="researchResult"></div></div>`;
-}
+
 let aboutFrom='dashboard';
 const plusDownload='https://mohsennabavi82-cyber.github.io/Assistant-/downloads/LIFEOS-Plus.apk';
 async function copyAbout(value){
@@ -948,7 +950,7 @@ function aboutPage(){
  <h4>حافظهٔ شخصی</h4>ایده‌ها، نکات مهم و افکارت را ثبت کن. یادداشت‌هایت را می‌توانی جست‌وجو، ویرایش یا حذف کنی.
  <h4>گزارش عملکرد</h4>با مشاهدهٔ آمار فعالیت‌ها و کارهای انجام‌شده، روند پیشرفت خودت را بررسی کن.
  <h4>برنامه‌ریز هوشمند روز</h4>در بخش گزارش‌ها با کمک هوش مصنوعی و براساس اطلاعات ثبت‌شده، برای روزت یک برنامهٔ پیشنهادی دریافت کن.
- <h4>تحقیق وب</h4>سؤالاتت را مطرح کن و با کمک هوش مصنوعی و جست‌وجوی وب، اطلاعات موردنیازت را پیدا کن.`)+
+ `)+
  section('link','دستیار تلگرام',`
  <p>با اتصال حساب LIFEOS به تلگرام، بسیاری از کارهایت را بدون باز کردن اپلیکیشن مدیریت کن. کافی است برای دستیار شخصی‌ات پیام متنی یا صوتی بفرستی.</p>
  <h4>نحوهٔ اتصال</h4>وارد تنظیمات برنامه شو، «اتصال ربات تلگرام» را انتخاب کن، لینک اختصاصی را باز کن و در تلگرام دکمهٔ Start را بزن.
@@ -970,7 +972,7 @@ function aboutPage(){
  <h4>پیشنهاد هوشمند</h4>براساس فعالیت‌ها و اطلاعاتی که ثبت کرده‌ای، پیشنهادهایی برای مدیریت بهتر روزت دریافت کن.
  <h4>برنامه‌ریزی هوشمند</h4>با توجه به وظایف و برنامه‌هایت، یک برنامهٔ پیشنهادی برای استفادهٔ بهتر از زمان دریافت کن.
  <h4>دستیار گفت‌وگو</h4>سؤالاتت را مطرح کن، برای ایده‌هایت مشورت بگیر و برای انجام کارهای روزمره کمک بگیر.
- <h4>جست‌وجوی زندهٔ وب</h4>از بخش تحقیق اپلیکیشن یا ربات تلگرام برای جست‌وجوی اطلاعات به‌روز استفاده کن.
+ <h4>جست‌وجوی زندهٔ وب در تلگرام</h4>برای جست‌وجوی اطلاعات به‌روز از ربات تلگرام استفاده کن.
  <h4>محدودیت استفاده</h4>سهمیهٔ هر حساب حداکثر ۵ درخواست در دقیقه و ۳۰ درخواست در روز است. این سهمیه میان اپلیکیشن و ربات تلگرام مشترک است.
  <p>پاسخ‌های هوش مصنوعی ممکن است اشتباه باشند. برای تصمیم‌های مهم، اطلاعات را از منابع معتبر بررسی کن.</p>`)+
  section('bell','اعلان‌ها و یادآوری‌ها',`
@@ -1023,7 +1025,7 @@ function settingsPage(){
   syncAlerts();
   document.querySelectorAll('.page').forEach(p=>{const on=p.id===current;p.classList.toggle('active',on);if(!on)p.innerHTML=''});
   const el=document.getElementById(current);
-  el.innerHTML=({dashboard,tasks:tasksPage,calendar:calendarPage,notes:notesPage,analytics:analyticsPage,research:researchPage,settings:settingsPage,about:aboutPage})[current]();
+  el.innerHTML=({dashboard,tasks:tasksPage,calendar:calendarPage,notes:notesPage,analytics:analyticsPage,settings:settingsPage,about:aboutPage})[current]();
   el.classList.toggle('anim',!!anim);
   const clockView=el.querySelector('.hour-scroll');
   if(clockView)clockView.scrollTop=Number(clockView.dataset.scroll);
@@ -1070,7 +1072,7 @@ function refreshBell(){
   const next=rows.find(r=>r.icon==='calendar');
   if(next)bellTimer=setTimeout(refreshBell,Math.min(next.order+10,60000));
   const unread=bulletins.some(x=>{try{return !localStorage.getItem('lifeos-read:'+uid+':'+x.id)}catch{return true}});
-  document.getElementById('bellDot').hidden=!(rows.length||unread);
+  document.getElementById('desktopBellDot').hidden=document.getElementById('bellDot').hidden=!(rows.length||unread);
   if(!bellCenter.open)return;
   bc('Compose').hidden=!publisher;
   bc('Personal').innerHTML=rows.map(r=>bellRow(r)).join('');
@@ -1297,7 +1299,7 @@ document.addEventListener('click',e=>{
   if(el=c('[data-day]')){selDay=el.dataset.day;if(current==='dashboard')setView('calendar');else render();return}
   if(c('[data-refresh-insight]')){void loadSmartSuggestion();return}
   if(c('[data-logout]')){if(window.lifeosSignOut){void window.lifeosSignOut().then(()=>toast('از حساب خارج شدی')).catch(err=>toast(err.message||'خروج انجام نشد'))}else toast('برای خروج، ابتدا وارد حسابت شو');return}
-  if(c('#bell')){openBell();return}
+  if(c('#bell,#desktopBell')){openBell();return}
 });
 document.addEventListener('change',e=>{
   if(e.target.matches('[data-done]')){
@@ -1327,11 +1329,7 @@ document.addEventListener('submit',e=>{
     e.preventDefault();const status=document.getElementById('settingsStatus'),name=document.getElementById('settingsName').value.trim();
     status.textContent='در حال ذخیره…';window.lifeosUpdateName?.(name).then(()=>{status.textContent='نام نمایشی ذخیره شد ✅'}).catch(err=>{status.textContent=err.message||'ذخیرهٔ نام انجام نشد'});return;
   }
-  if(e.target.id==='researchForm'){
-    e.preventDefault();const q=document.getElementById('researchQuestion').value.trim(),out=document.getElementById('researchResult');if(!q)return;
-    out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('spark',15)}در حال دریافت پاسخ…</div><p>پرسش متنی به OpenRouter فرستاده می‌شود.</p></div>`;
-    window.askOpenRouter(q,{webSearch:true}).then(result=>{const box=document.createElement('div');box.className='insight';box.style.marginTop='16px';const title=document.createElement('div');title.className='insight-title';title.textContent='پاسخ LIFEOS';const answer=document.createElement('p');answer.style.whiteSpace='pre-wrap';answer.textContent=result.answer;box.append(title,answer);if(result.sources.length){const label=document.createElement('p');label.className='note-small';label.textContent='منابع وب';box.append(label);for(const source of result.sources){if(!/^https?:\/\//i.test(source.url))continue;const link=document.createElement('a');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=source.title||source.url;link.style.display='block';box.append(link)}}out.replaceChildren(box)}).catch(err=>{out.innerHTML=`<div class="insight" style="margin-top:16px"><div class="insight-title">${ic('alert',15)}اتصال برقرار نشد</div><p>${esc(err.message)}</p></div>`});
-  }
+
 });
 
 /* ---------- init ---------- */
