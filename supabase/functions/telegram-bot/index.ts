@@ -380,9 +380,33 @@ function spokenClocks(input:string) {
     .replace(/\s+/g," ").trim();
 }
 
+function repeatDates(first:string,days:number[],count:number){
+  const dates:string[]=[];
+  if(!days.length || !Number.isInteger(count) || count<1 || count>60)return dates;
+  for(let i=0;i<420 && dates.length<count;i++){
+    const d=new Date(Date.parse(first+"T12:00:00Z")+i*86400000);
+    if(days.includes((d.getUTCDay()+1)%7))dates.push(d.toISOString().slice(0,10));
+  }
+  return dates;
+}
+type SeriesRule={days:number[],count:number};
+function readSeries(text:string){
+  const day=String.raw`(?:(?:یک|دو|سه|چار|چهار|پنج)\s*)?شنبه|جمعه`;
+  const m=text.match(new RegExp("(?<!\\p{L})(?:هر\\s*(?:روز|هفته(?:\\s+(?:"+day+"))?|(?:"+day+"))|روزانه|هفتگی)(?:\\s*ها)?(?:\\s*(?:و|،|,)\\s*(?:هر\\s*)?(?:"+day+")(?:\\s*ها)?)*(?![\\p{L}])","u"));
+  if(!m)return {text,rule:undefined};
+  const names=["شنبه","یکشنبه","دوشنبه","سهشنبه","چهارشنبه","پنجشنبه","جمعه"];
+  const days=(m[0].match(new RegExp(day,"g"))||[]).map(x=>names.indexOf(x.replace(/\s/g,"").replace("چار","چهار")));
+  const countMatch=text.match(/(?:برای\s+|به مدت\s+)?(\d+|دو|سه|چهار|پنج|شش|شیش|هفت|هشت|نه|ده|دوازده)\s*(?:بار|نوبت)(?!\p{L})/u);
+  const words:Record<string,number>={دو:2,سه:3,چهار:4,پنج:5,شش:6,شیش:6,هفت:7,هشت:8,نه:9,ده:10,دوازده:12};
+  const count=countMatch?(words[countMatch[1]]??Number(countMatch[1])):8;
+  return {text:text.replace(m[0]," ").replace(countMatch?.[0]||""," ").trim(),
+    rule:{days:/روز/.test(m[0])?[0,1,2,3,4,5,6]:days,count}};
+}
 function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminder") {
   let text = normalizeReminderText(raw.normalize("NFKC")).replace(/[\u064B-\u065F\u0670ـ]/g,"")
     .replace(/(?<!\p{L})باش\s+گاه(?!\p{L})/gu,"باشگاه");
+  const series=readSeries(text);
+  text=series.text;
   // Extract the complete weekday before matching hours or ranges.
   const dayMatch = text.match(/(?<![\p{L}\d])(?:(?:روز\s+)?(یک|یه|دو|سه|چهار|چار|پنج|[1-5])?\s*شنب[هۀ]|(?:روز\s+)?جمعه)(?:\s+(هفته\s+(?:بعد|آینده)|بعدی|آینده|این هفته|بعد))?(?![\p{L}\d])/u);
   const dayNumbers:Record<string,number>={یک:1,یه:1,دو:2,سه:3,چهار:4,چار:4,پنج:5};
@@ -390,7 +414,7 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
   if(dayMatch)text=text.replace(dayMatch[0]," ").replace(/\s+/g," ").trim();
   text=spokenClocks(text);
   const reminderCue = /یادم\s*(?:بنداز|بیار)|(?:برام|برای\s*من|به\s*من)?\s*یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره|(?:آلارم|زنگ|هشدار)(?:\s+(?:بذار|بگذار|تنظیم\s*کن|ثبت\s*کن))?/;
-  const gymEvent = /باشگاه/.test(text) && /\d{1,2}:\d{2}|ساعت|دارم|داریم|میرم|می\s*روم|برم|صبح|عصر|شب/.test(text);
+  const gymEvent = /باشگاه/.test(text) && (!!series.rule || /\d{1,2}:\d{2}|ساعت|دارم|داریم|میرم|می\s*روم|برم|صبح|عصر|شب/.test(text));
   const cue = kind === "event" ? gymEvent ? /باشگاه/ : /رویداد|جلسه|قرار|ملاقات|وقت\s*(?:دکتر|قرار)|عروسی|مهمانی|کلاس|مصاحبه|سفر|دورهمی/ : reminderCue;
   if (kind === "event" && reminderCue.test(text)) return { handled: false as const };
 
@@ -529,7 +553,7 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
     .replace(/[«»"“”']/g, " ")
     .replace(/\s+/g, " ").trim().slice(0, 100));
   if (!title) return { handled: true as const, error: kind === "event" ? "عنوان رویداد را هم بنویس؛ مثلاً «فردا ساعت ۵ جلسه با علی دارم»." : "عنوان یادآور را هم بنویس؛ مثلاً «فردا ساعت ۵ عصر یادم بنداز کتابم را ببرم»." };
-  return { handled: true as const, title, date, time, endTime };
+  return { handled: true as const, title, date, time, endTime, rule:series.rule };
 }
 
 function persianScheduleDate(iso: string) {
@@ -580,7 +604,7 @@ function telegramConflict(items: Record<string,unknown>[],candidate: Record<stri
   return ("⚠️ رویداد ثبت نشد. با «"+first.title+"» از "+slotClock(first.start)+" تا "+slotClock(first.end)+" تداخل دارد."+suggestion+"\nبرای ثبت، پیام را با ساعت جدید بفرست.").replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
 }
 
-async function addScheduleItem(userId: string, data: Record<string, unknown>, kind: "events" | "reminders", raw: string, chatId: number, endTime?: string) {
+async function addScheduleItem(userId: string, data: Record<string, unknown>, kind: "events" | "reminders", raw: string, chatId: number, endTime?: string, rule?:SeriesRule) {
   const parsed = parseScheduleInput(raw);
   if (!parsed) return await sendMessage(chatId, "قالب پیام درست نیست. نمونه:\nعنوان | 2026-12-01 | 18:30");
   if (kind === "reminders" && !parsed.time) {
@@ -588,17 +612,21 @@ async function addScheduleItem(userId: string, data: Record<string, unknown>, ki
   }
   const id = Date.now();
   const items = Array.isArray(data[kind]) ? data[kind] as Array<Record<string, unknown>> : [];
-  if(kind==="events" && parsed.time){
-    const warning=telegramConflict(items,{...parsed,endTime});
-    if(warning)return await sendMessage(chatId,warning);
+  if(rule && (rule.count<2 || rule.count>60))return sendMessage(chatId,"تعداد را از ۲ تا ۶۰ نوبت انتخاب کن.");
+  const dates=rule?repeatDates(parsed.date,rule.days.length?rule.days:[tehranWeekday(parsed.date)],rule.count):[parsed.date];
+  if(!dates.length)return sendMessage(chatId,"روز تکرار را مشخص کن.");
+  const seriesId=rule?crypto.randomUUID():undefined;
+  for(const date of dates)if(kind==="events" && parsed.time){
+    const warning=telegramConflict(items,{...parsed,date,endTime});
+    if(warning)return await sendMessage(chatId,(rule?persianScheduleDate(date)+"\nهیچ نوبتی ذخیره نشد.\n":"")+warning);
   }
-  items.push({ id, ...parsed, ...(kind === "events" && endTime ? { endTime } : {}), timezone: "Asia/Tehran" });
+  dates.forEach((date,i)=>items.push({ id:rule?id*100+i:id, ...parsed,date,seriesId, ...(kind === "events" && endTime ? { endTime } : {}), timezone: "Asia/Tehran" }));
   data[kind] = items;
   const activity = Array.isArray(data.activity) ? data.activity as unknown[] : [];
   const label = kind === "events" ? "رویداد" : "یادآور";
   data.activity = [{ id, type: kind === "events" ? "event" : "reminder", text: `${label} جدید: ${parsed.title}`, ts: Date.now() }, ...activity].slice(0, 30);
   await saveDashboard(userId, data);
-  await sendMessage(chatId, `${label} در LIFEOS ثبت شد ✅\n${parsed.title}\n${persianScheduleDate(parsed.date)}${parsed.time ? ` · ${(endTime ? parsed.time+" تا "+endTime : parsed.time).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)])}` : ""}`);
+  await sendMessage(chatId, `${label} در LIFEOS ثبت شد ✅\n${parsed.title}\n${persianScheduleDate(dates[0])}${parsed.time ? ` · ${(endTime ? parsed.time+" تا "+endTime : parsed.time).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)])}` : ""}${rule?"\n🔁 "+dates.length+" نوبت تا "+persianScheduleDate(dates[dates.length-1]):""}`);
 }
 
 async function addNote(userId: string, data: Record<string, unknown>, raw: string, chatId: number) {
@@ -646,7 +674,7 @@ async function sendRecall(data: Record<string, unknown>, chatId: number) {
   await sendMessage(chatId, `یادداشت‌های ذخیره‌شده 🧠\n${body || "هنوز یادداشتی ذخیره نکردی."}`);
 }
 
-const voiceHelp = "🎙 ویس فارسی تا ۶۰ ثانیه بفرست. صدا با Groq به متن تبدیل و فرمان روشن خودکار ثبت می‌شود.\n• وظیفه خرید کتاب\n• فردا ساعت ۹ صبح یادم بنداز برم بانک\n• فردا از ساعت ۳ تا ۵ کلاس دارم\n• یادداشت ایده برای پروژه";
+const voiceHelp = "🎙 ویس فارسی تا ۶۰ ثانیه بفرست. صدا با Groq به متن تبدیل و فرمان روشن خودکار ثبت می‌شود.\n• هر شنبه و دوشنبه ساعت ۵ عصر کلاس دارم برای ۸ نوبت (پیش‌فرض ۸ نوبت)\n• وظیفه خرید کتاب\n• فردا ساعت ۹ صبح یادم بنداز برم بانک\n• فردا از ساعت ۳ تا ۵ کلاس دارم\n• یادداشت ایده برای پروژه";
 async function processVoice(chatId:number, source:any){
   if(source.chat?.type!=="private" || source.from?.id!==chatId || !source.voice?.file_id)return;
   const userId=await userForChat(chatId);
@@ -680,7 +708,7 @@ async function registerSpeech(chatId:number,userId:string,raw:string,choice=""){
     const title=parsed.title.replace(/^رویداد\s*/,"").trim();
     if(!title)break;
     return addScheduleItem(userId,data,kind==="event"?"events":"reminders",
-      [title,parsed.date,parsed.time].join(" | "),chatId,parsed.endTime);
+      [title,parsed.date,parsed.time].join(" | "),chatId,parsed.endTime,parsed.rule);
   }
   if(choice)return sendMessage(chatId,voiceHelp);
   return sendMessage(chatId,"این ویس را کجا ثبت کنم؟\n"+raw.slice(0,2000),{reply_markup:{inline_keyboard:[
@@ -806,6 +834,7 @@ async function handleMessage(message: Record<string, unknown>) {
       `${naturalEvent.title} | ${naturalEvent.date} | ${naturalEvent.time}`,
       chatId,
       naturalEvent.endTime,
+      naturalEvent.rule,
     );
   }
 
@@ -818,6 +847,7 @@ async function handleMessage(message: Record<string, unknown>) {
       "reminders",
       `${naturalReminder.title} | ${naturalReminder.date} | ${naturalReminder.time}`,
       chatId,
+      undefined, naturalReminder.rule,
     );
   }
 
