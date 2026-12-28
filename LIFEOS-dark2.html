@@ -304,7 +304,11 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 .big-grid .bcell .chipev{box-sizing:border-box;min-width:0;width:100%;padding-inline:clamp(1px,0.6vw,6px)}
 .cal-layout .day-item .task-copy b{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:480px){.cal-layout .big-grid{gap:3px}.big-grid .bcell{padding-inline:2px}.cal-layout .day-item{gap:6px}}
-.big-grid .cal-dn{font-size:12px}
+.big-grid .cal-dn{display:grid;place-items:center;font-size:12px;line-height:20px;text-align:center}
+.big-grid .bcell{align-items:center;text-align:center;justify-content:flex-start}
+.big-grid .day-number{display:grid;place-items:center;flex:none;width:100%;height:20px;line-height:1;font-variant-numeric:tabular-nums}
+.big-grid .bcell .more{line-height:12px;direction:ltr}
+.big-grid .bcell .chipev{line-height:13px}
 .bcell{min-height:74px;padding:7px 8px;border-radius:13px;background:rgba(255,255,255,.035);border:1px solid rgba(150,142,255,.12);text-align:right;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:#dfe2ff;transition:.15s}
 .bcell:hover{background:rgba(255,255,255,.08)}
 .bcell.is-today{background:linear-gradient(145deg,rgba(138,98,255,.55),rgba(85,71,238,.4));border-color:rgba(190,180,255,.6);box-shadow:0 0 18px rgba(124,92,255,.45);font-weight:700}
@@ -943,7 +947,7 @@ function renderJalaliPicker(picker,year,month,selected){
   const week=['ش','ی','د','س','چ','پ','ج'].map(x=>`<span class="jalali-picker-week">${x}</span>`).join('');
   let days='<span></span>'.repeat(start);
   for(let d=1;d<=len;d++){const iso=isoFromJalali(year,month,d);days+=`<button type="button" class="jalali-picker-day ${iso===selected?'selected':''} ${iso===todayIso?'today':''}" aria-pressed="${iso===selected}" aria-label="${fmtDate(iso)}${iso===todayIso?'، امروز':''}" data-jalali-day="${iso}">${faNum(d)}</button>`}
-  picker.dataset.year=year;picker.dataset.month=month;picker.innerHTML=`<div class="jalali-picker-head"><button type="button" class="jalali-picker-nav" data-jalali-step="1" aria-label="ماه بعد">${ic('chevR',18)}</button><strong aria-live="polite">${MONTHS[month-1]} ${faNum(year)}</strong><button type="button" class="jalali-picker-nav" data-jalali-step="-1" aria-label="ماه قبل">${ic('chevL',18)}</button></div><div class="jalali-picker-grid">${week}${days}</div>`;
+  picker.dataset.year=year;picker.dataset.month=month;picker.innerHTML=`<div class="jalali-picker-head"><button type="button" class="jalali-picker-nav" data-jalali-step="-1" aria-label="ماه قبل">${ic('chevR',18)}</button><strong aria-live="polite">${MONTHS[month-1]} ${faNum(year)}</strong><button type="button" class="jalali-picker-nav" data-jalali-step="1" aria-label="ماه بعد">${ic('chevL',18)}</button></div><div class="jalali-picker-grid">${week}${days}</div>`;
 }
 
 const nowD=new Date();const tj=g2j(nowD.getFullYear(),nowD.getMonth()+1,nowD.getDate());
@@ -955,7 +959,7 @@ function monthInfo(){const g=j2g(jm.y,jm.m,1);const first=new Date(Date.UTC(g[0]
 const isoOf=(first,d)=>new Date(first.getTime()+(d-1)*864e5).toISOString().slice(0,10);
 const hasItems=ds=>data.events.some(e=>e.date===ds)||data.reminders.some(r=>r.date===ds)||data.tasks.some(t=>t.date===ds&&!t.done);
 const monthTitle=()=>`${MONTHS[jm.m-1]} ${faNum(jm.y)}`;
-const calNav=()=>`<div class="cal-nav"><button class="cal-arrow" data-month="1" aria-label="ماه بعد">${ic('chevR',18)}</button><div class="t">${monthTitle()}</div><button class="cal-arrow" data-month="-1" aria-label="ماه قبل">${ic('chevL',18)}</button></div>`;
+const calNav=()=>`<div class="cal-nav"><button class="cal-arrow" data-month="-1" aria-label="ماه قبل">${ic('chevR',18)}</button><div class="t">${monthTitle()}</div><button class="cal-arrow" data-month="1" aria-label="ماه بعد">${ic('chevL',18)}</button></div>`;
 
 /* ---------- nav ---------- */
 function nav(){
@@ -1119,7 +1123,7 @@ function calendarPage(){
   let cells=DAYS.map(n=>`<div class="cal-dn">${n}</div>`).join('')+'<div></div>'.repeat(start);
   for(let d=1;d<=len;d++){
     const ds=isoOf(first,d),ev=data.events.filter(e=>e.date===ds);
-    cells+=`<button class="bcell ${ds===T?'is-today':''} ${ds===selDay?'is-sel':''}" data-day="${ds}">${faNum(d)}${ev.slice(0,1).map(e=>`<span class="chipev" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')}${ev.length>1?`<span class="more">+${faNum(ev.length-1)}</span>`:''}${!ev.length&&hasItems(ds)?'<span class="chipev" style="background:rgba(240,168,28,.15);color:#f6c256">•</span>':''}</button>`;
+    cells+=`<button class="bcell ${ds===T?'is-today':''} ${ds===selDay?'is-sel':''}" data-day="${ds}"><span class="day-number">${faNum(d)}</span>${ev.slice(0,1).map(e=>`<span class="chipev" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')}${ev.length>1?`<span class="more">+${faNum(ev.length-1)}</span>`:''}${!ev.length&&hasItems(ds)?'<span class="chipev" style="background:rgba(240,168,28,.15);color:#f6c256">•</span>':''}</button>`;
   }
   const items=dayItems(selDay);
   const KL={ev:['رویداد','ev'],rm:['یادآور','rm'],task:['وظیفه','mid']};
