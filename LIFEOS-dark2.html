@@ -509,6 +509,19 @@ html:not([data-phase="boot"]) #lifeBoot,#lifeBoot [hidden],#authGate [hidden],#r
 #resetDialog{margin:auto;max-height:90dvh;overflow:auto}
 #resetDialog input{display:block;width:100%;margin:7px 0 14px}
 #authGate button:disabled,#resetDialog button:disabled{opacity:.55}
+@media(prefers-reduced-motion:no-preference){
+  :is(button,input[type=button],input[type=submit],a.btn,[role=button],summary):not(:where(.brand,.mini-brand,:disabled,[aria-disabled=true])){
+    --press-return:240ms cubic-bezier(.2,1.55,.4,1) 85ms;
+    transition:background-color .18s,color .18s,border-color .18s,filter .18s,box-shadow .16s 85ms,translate var(--press-return),scale var(--press-return);
+  }
+  :is(button,input[type=button],input[type=submit],a.btn,[role=button],summary):not(:where(.brand,.mini-brand,:disabled,[aria-disabled=true])):active{
+    translate:0 4px;
+    scale:.96;
+    box-shadow:none!important;
+    transition:none;
+  }
+  :is(.qa,.btn-hero,.btn-primary):hover:active{transform:none}
+}
 </style>
 </head>
 <body>
