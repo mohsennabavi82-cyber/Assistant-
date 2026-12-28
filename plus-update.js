@@ -1,7 +1,9 @@
 (()=>{
-  const match=/^alerts-([0-9]+)$/.exec(new URLSearchParams(location.search).get('appVersion')||'');
-  if(!match || !/Android/i.test(navigator.userAgent))return;
-  const installed=Number(match[1]),app=document.querySelector('.app');
+  const tag=new URLSearchParams(location.search).get('appVersion')||'';
+  const legacy=tag==='20261130-settings-order';
+  const match=/^alerts-([0-9]+)$/.exec(tag);
+  if((!legacy&&!match)||!/Android/i.test(navigator.userAgent))return;
+  const installed=legacy?1:Number(match[1]),app=document.querySelector('.app');
   const dialog=document.createElement('dialog');
   dialog.id='plusUpdate';
   dialog.dir='rtl';
@@ -47,7 +49,8 @@
       let until=0;try{until=Number(localStorage.getItem('plus-later-'+code))}catch{}
       if(!manual && Date.now()<until)return;
       active=code;
-      show('نسخهٔ '+version+' آماده است',notes+' پس از دانلود، فایل را باز کن و «به‌روزرسانی» را بزن.',
+      if(legacy)link.textContent='دانلود LIFEOS+';
+      show(legacy?'نصب LIFEOS+ نسخهٔ '+version:'نسخهٔ '+version+' آماده است',legacy?'نسخهٔ جدید کنار برنامهٔ فعلی نصب می‌شود. فایل را باز کن و «نصب» را بزن. با همان حساب وارد LIFEOS+ شو و قبل از حذف برنامهٔ قبلی، اطلاعاتت را بررسی کن.':notes+' پس از دانلود، فایل را باز کن و «به‌روزرسانی» را بزن.',
        'https://raw.githubusercontent.com/mohsennabavi82-cyber/Assistant-/'+commit+'/downloads/LIFEOS-Plus-'+version+'.apk');
     }catch{if(manual)show('بررسی انجام نشد','اتصال اینترنت را بررسی کن و دوباره تلاش کن.');else last=0}
     finally{clearTimeout(timer);checking=false}
