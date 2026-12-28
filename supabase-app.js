@@ -2,6 +2,15 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { supabaseUrl, supabasePublishableKey } from "./supabase-config.js";
 
 const supabase = createClient(supabaseUrl, supabasePublishableKey);
+window.lifeosBulletins=async (uid,action,payload)=>{
+  if(!uid||uid!==window.lifeosUser?.id)throw Error('session');
+  const table=supabase.from('lifeos_bulletins');
+  const result=await (action==='publish'?table.insert({body:payload.body,days:payload.days}):
+    action==='withdraw'?table.update({withdrawn:true}).eq('id',payload).select('id').single():
+    supabase.rpc('lifeos_bell'));
+  if(result.error)throw result.error;
+  return result.data;
+};
 const gate = document.getElementById("authGate");
 const form = document.getElementById("authForm");
 const errorBox = document.getElementById("authError");
