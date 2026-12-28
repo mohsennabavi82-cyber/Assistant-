@@ -358,11 +358,11 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #entryForm .two{align-items:start}
 #eventSpan:empty,#eventConflict:empty{display:none}
 .time-wrap{display:block;position:relative;margin-top:6px}
-#lifeDial{margin:auto;width:min(350px,calc(100% - 28px));max-height:92dvh;padding:20px;overscroll-behavior:contain;background:radial-gradient(ellipse at 85% 0%,#332c72,transparent 58%),linear-gradient(155deg,#191b49,#0e1030);text-align:center}
-#lifeDial::backdrop{background:#05061fc2;backdrop-filter:blur(5px)}
-#lifeDial h2{font-size:15px;margin:0 0 15px}
-#lifeDial .digits,#lifeDial footer,#lifeDial .period{display:flex;align-items:center;justify-content:center;gap:8px}
-#lifeDial button{color:#d8d9ff;border-radius:12px}
+:is(#lifeDial,#lifeDate){margin:auto;width:min(350px,calc(100% - 28px));max-height:92dvh;padding:20px;overscroll-behavior:contain;background:radial-gradient(ellipse at 85% 0%,#332c72,transparent 58%),linear-gradient(155deg,#191b49,#0e1030);text-align:center}
+:is(#lifeDial,#lifeDate)::backdrop{background:#05061fc2;backdrop-filter:blur(5px)}
+:is(#lifeDial,#lifeDate) h2{font-size:15px;margin:0 0 15px}
+:is(#lifeDial,#lifeDate) .digits,:is(#lifeDial,#lifeDate) footer,:is(#lifeDial,#lifeDate) .period{display:flex;align-items:center;justify-content:center;gap:8px}
+:is(#lifeDial,#lifeDate) button{color:#d8d9ff;border-radius:12px}
 #lifeDial .digits{direction:ltr;font-size:26px;color:#aca3ff}
 #lifeDial .digits button{font-size:30px;font-weight:700;width:76px;height:56px;background:#0d1034ab;border:1px solid #9899f533}
 #lifeDial .digits [aria-pressed=true]{background:#7655ff42;border-color:#967dff;color:white;box-shadow:0 0 18px #704aff30}
@@ -375,10 +375,10 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #lifeDial .hand:after,#lifeDial .hand:before{content:"";position:absolute;width:12px;height:12px;left:50%;transform:translate(-50%,-50%);border-radius:50%;background:#76eaff;box-shadow:0 0 13px #40dfff88}
 #lifeDial .hand:after{top:100%}
 #lifeDial .face button{position:absolute;width:16%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;font-weight:600;font-size:16px}
-#lifeDial .face [aria-pressed=true],#lifeDial .ok{background:linear-gradient(135deg,#906aff,#5641ed);color:white;box-shadow:0 4px 16px #6746ff66}
-#lifeDial footer{border-top:1px solid #acaaff21;padding-top:14px}
-#lifeDial footer button{font-size:14px;padding:10px 15px}
-#lifeDial .ok{min-width:88px}
+:is(#lifeDial,#lifeDate) .face [aria-pressed=true],:is(#lifeDial,#lifeDate) .ok{background:linear-gradient(135deg,#906aff,#5641ed);color:white;box-shadow:0 4px 16px #6746ff66}
+:is(#lifeDial,#lifeDate) footer{border-top:1px solid #acaaff21;padding-top:14px}
+:is(#lifeDial,#lifeDate) footer button{font-size:14px;padding:10px 15px}
+:is(#lifeDial,#lifeDate) .ok{min-width:88px}
 #lifeDial .clear{margin-right:auto;color:#ffafc5}
 #lifeDial .steps{display:flex;justify-content:center;align-items:center;gap:12px;font-size:12px;color:#bbc2eb;margin-bottom:12px}
 #lifeDial .steps button{width:36px;height:34px;background:#8685ff22;font-size:20px}
@@ -395,10 +395,22 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 .jalali-date-toggle,.time-symbol{position:absolute;left:7px;top:24px;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:10px;color:#c5bbff;background:rgba(124,92,255,.15);border:1px solid #aa99ff28}
 .time-symbol{pointer-events:none}
 @media(max-width:400px){#entryForm .event-hours{grid-template-columns:1fr}.modal:has(#entryForm) .modal-inner{padding:18px}}
-@media(max-width:520px){#entryForm .jalali-picker,.planner-controls .jalali-picker{position:relative;display:block;top:auto;width:100%;margin-top:8px;padding:8px}#entryForm .jalali-picker[hidden],.planner-controls .jalali-picker[hidden]{display:none}}
 .jalali-date-toggle:hover{background:rgba(124,92,255,.28);color:#fff}
-.jalali-picker{position:absolute;z-index:20;top:calc(100% + 8px);right:0;width:min(310px,calc(100vw - 64px));padding:13px;border-radius:15px;border:1px solid rgba(165,155,255,.4);background:#15183f;box-shadow:0 16px 42px rgba(0,0,0,.55)}
-.jalali-picker[hidden]{display:none}
+#lifeDate .chosen-date{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:#7655ff29;border:1px solid #967dff66;border-radius:14px;color:#f6f5ff;font-size:16px}
+#lifeDate .chosen-date svg,#lifeDate .today-link{color:#7eeaff}
+#lifeDate .month-panel{padding:16px 0}
+#lifeDate .jalali-picker-nav{width:36px;height:36px;font-size:22px;line-height:1;background:#8981ff20}
+#lifeDate .jalali-picker-head strong{font-size:15px}
+#lifeDate .jalali-picker-grid{gap:4px 2px;grid-template-rows:32px repeat(6,38px)}
+#lifeDate .jalali-picker-week{font-size:13px;color:#b1b8df}
+#lifeDate .jalali-picker-day{font-size:14px;height:38px;border-radius:13px;padding:0}
+#lifeDate .jalali-picker-grid>:nth-child(7n):not(.selected,.today){color:#ffa7be}
+#lifeDate .selected{box-shadow:0 4px 14px #6746ff66}
+#lifeDate .today{position:relative;outline:none}
+#lifeDate .today:after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);background:#77efff;width:5px;height:5px;border-radius:50%}
+#lifeDate .today-link{margin-right:auto}
+#lifeDate button:focus-visible{outline:2px solid #83edff;outline-offset:1px}
+@media(max-width:350px){#lifeDate{padding:14px}#lifeDate footer button{padding-inline:10px}}
 .jalali-picker-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
 .jalali-picker-head strong{font-size:13px}
 .jalali-picker-nav{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;color:#d7d1ff;background:rgba(255,255,255,.07)}
@@ -794,15 +806,55 @@ function g2j(gy,gm,gd){const gdm=[0,31,59,90,120,151,181,212,243,273,304,334];co
 function j2g(jy,jm,jd){jy+=1595;let days=-355668+365*jy+Math.floor(jy/33)*8+Math.floor(((jy%33)+3)/4)+jd+(jm<7?(jm-1)*31:(jm-7)*30+186);let gy=400*Math.floor(days/146097);days%=146097;if(days>36524){gy+=100*Math.floor(--days/36524);days%=36524;if(days>=365)days++}gy+=4*Math.floor(days/1461);days%=1461;if(days>365){gy+=Math.floor((days-1)/365);days=(days-1)%365}let gd=days+1;const sa=[0,31,(gy%4===0&&gy%100!==0)||gy%400===0?29:28,31,30,31,30,31,31,30,31,30,31];let gm;for(gm=0;gm<13;gm++){if(gd<=sa[gm])break;gd-=sa[gm]}return[gy,gm,gd]}
 
 function isoFromJalali(y,m,d){const [gy,gm,gd]=j2g(y,m,d);return `${gy}-${String(gm).padStart(2,'0')}-${String(gd).padStart(2,'0')}`}
-function jalaliDateField(name,label,iso){const [gy,gm,gd]=iso.split('-').map(Number),[jy,jm,jd]=g2j(gy,gm,gd);return `<label>${label}<span class="jalali-date-wrap"><input class="field jalali-date-display" type="text" value="${faNum(jy)}/${faNum(String(jm).padStart(2,'0'))}/${faNum(String(jd).padStart(2,'0'))}" readonly aria-label="${label} به تقویم شمسی"><input type="hidden" name="${name}" value="${iso}"><button type="button" class="jalali-date-toggle" data-jalali-toggle aria-label="انتخاب تاریخ شمسی">${ic('calendar',18)}</button><span class="jalali-picker" data-jalali-picker hidden></span></span></label>`}
+function jalaliDateField(name,label,iso){const [gy,gm,gd]=iso.split('-').map(Number),[jy,jm,jd]=g2j(gy,gm,gd);return `<label>${label}<span class="jalali-date-wrap"><input class="field jalali-date-display" type="text" value="${faNum(jy)}/${faNum(String(jm).padStart(2,'0'))}/${faNum(String(jd).padStart(2,'0'))}" readonly aria-label="${label} به تقویم شمسی"><input type="hidden" name="${name}" value="${iso}"><button type="button" class="jalali-date-toggle" aria-haspopup="dialog" data-jalali-toggle aria-label="انتخاب تاریخ شمسی">${ic('calendar',18)}</button></span></label>`}
+function openLifeDate(wrap){
+  const field=wrap.querySelector('input[type=hidden]'),pop=document.createElement('dialog');
+  let chosen=field.value;
+  pop.id='lifeDate';pop.className='modal';pop.setAttribute('aria-labelledby','lifeDateTitle');
+  pop.innerHTML=`<h2 id="lifeDateTitle">انتخاب تاریخ</h2>
+    <div class="chosen-date" aria-live="polite">${ic('calendar',20)}<strong></strong></div>
+    <div class="month-panel"></div>
+    <footer><button class="ok">تأیید</button><button class="cancel">انصراف</button><button class="today-link">امروز</button></footer>`;
+  const q=s=>pop.querySelector(s),panel=q('.month-panel');
+  function select(iso){
+    chosen=iso;
+    const [y,m]=g2j(...iso.split('-').map(Number));
+    const day=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'][new Date(iso+'T12:00:00Z').getUTCDay()];
+    q('.chosen-date strong').textContent=day+'، '+fmtDate(iso);
+    renderJalaliPicker(panel,y,m,chosen);
+  }
+  pop.onclick=e=>{
+    e.stopPropagation();
+    const b=e.target.closest('button');
+    if(!b)return;
+    if(b.dataset.jalaliStep){
+      let y=+panel.dataset.year,m=+panel.dataset.month+Number(b.dataset.jalaliStep);
+      if(m===0){m=12;y--}else if(m===13){m=1;y++}
+      renderJalaliPicker(panel,y,m,chosen);
+      q('[data-jalali-step="'+b.dataset.jalaliStep+'"]').focus({preventScroll:true});
+    }else if(b.dataset.jalaliDay){
+      select(b.dataset.jalaliDay);q('.selected').focus({preventScroll:true});
+    }else if(b.matches('.today-link'))select(today());
+    else if(b.matches('.cancel'))pop.close();
+    else if(b.matches('.ok')){
+      const [y,m,d]=g2j(...chosen.split('-').map(Number));
+      field.value=chosen;
+      wrap.querySelector('.jalali-date-display').value=faNumStr([y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('/'));
+      pop.close();
+      const form=wrap.closest('form');form?.checkSlot?.();form?.previewSeries?.();
+    }
+  };
+  pop.onclose=()=>pop.remove();
+  document.body.append(pop);select(chosen);pop.showModal();
+}
 function renderJalaliPicker(picker,year,month,selected){
   const first=j2g(year,month,1),firstDate=new Date(Date.UTC(first[0],first[1]-1,first[2],12));
   const next=month===12?j2g(year+1,1,1):j2g(year,month+1,1),nextDate=new Date(Date.UTC(next[0],next[1]-1,next[2],12));
   const start=(firstDate.getUTCDay()+1)%7,len=Math.round((nextDate-firstDate)/864e5),todayIso=today();
   const week=['ش','ی','د','س','چ','پ','ج'].map(x=>`<span class="jalali-picker-week">${x}</span>`).join('');
   let days='<span></span>'.repeat(start);
-  for(let d=1;d<=len;d++){const iso=isoFromJalali(year,month,d);days+=`<button type="button" class="jalali-picker-day ${iso===selected?'selected':''} ${iso===todayIso?'today':''}" data-jalali-day="${iso}">${faNum(d)}</button>`}
-  picker.dataset.year=year;picker.dataset.month=month;picker.innerHTML=`<div class="jalali-picker-head"><button type="button" class="jalali-picker-nav" data-jalali-step="-1" aria-label="ماه قبل">‹</button><strong>${MONTHS[month-1]} ${faNum(year)}</strong><button type="button" class="jalali-picker-nav" data-jalali-step="1" aria-label="ماه بعد">›</button></div><div class="jalali-picker-grid">${week}${days}</div>`;
+  for(let d=1;d<=len;d++){const iso=isoFromJalali(year,month,d);days+=`<button type="button" class="jalali-picker-day ${iso===selected?'selected':''} ${iso===todayIso?'today':''}" aria-pressed="${iso===selected}" aria-label="${fmtDate(iso)}${iso===todayIso?'، امروز':''}" data-jalali-day="${iso}">${faNum(d)}</button>`}
+  picker.dataset.year=year;picker.dataset.month=month;picker.innerHTML=`<div class="jalali-picker-head"><button type="button" class="jalali-picker-nav" data-jalali-step="-1" aria-label="ماه قبل">‹</button><strong aria-live="polite">${MONTHS[month-1]} ${faNum(year)}</strong><button type="button" class="jalali-picker-nav" data-jalali-step="1" aria-label="ماه بعد">›</button></div><div class="jalali-picker-grid">${week}${days}</div>`;
 }
 
 const nowD=new Date();const tj=g2j(nowD.getFullYear(),nowD.getMonth()+1,nowD.getDate());
@@ -1912,10 +1964,7 @@ document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='
 document.addEventListener('click',e=>{
   const c=s=>e.target.closest(s);
   let el;
-  if(!c('.jalali-date-wrap'))document.querySelectorAll('.jalali-picker').forEach(p=>p.hidden=true);
-  if(el=c('[data-jalali-toggle],.jalali-date-display')){const wrap=el.closest('.jalali-date-wrap'),picker=wrap.querySelector('[data-jalali-picker]');if(picker.hidden){document.querySelectorAll('.jalali-picker').forEach(p=>p.hidden=true);const iso=wrap.querySelector('input[type="hidden"]').value,[gy,gm,gd]=iso.split('-').map(Number),[jy,jm]=g2j(gy,gm,gd);renderJalaliPicker(picker,jy,jm,iso);picker.hidden=false}else picker.hidden=true;return}
-  if(el=c('[data-jalali-step]')){const picker=el.closest('[data-jalali-picker]'),wrap=el.closest('.jalali-date-wrap'),iso=wrap.querySelector('input[type="hidden"]').value;let year=Number(picker.dataset.year),month=Number(picker.dataset.month)+Number(el.dataset.jalaliStep);if(month<1){month=12;year--}if(month>12){month=1;year++}renderJalaliPicker(picker,year,month,iso);return}
-  if(el=c('[data-jalali-day]')){const wrap=el.closest('.jalali-date-wrap'),iso=el.dataset.jalaliDay,[gy,gm,gd]=iso.split('-').map(Number),[jy,jm,jd]=g2j(gy,gm,gd);wrap.querySelector('input[type="hidden"]').value=iso;wrap.querySelector('.jalali-date-display').value=`${faNum(jy)}/${faNum(String(jm).padStart(2,'0'))}/${faNum(String(jd).padStart(2,'0'))}`;wrap.querySelector('[data-jalali-picker]').hidden=true;wrap.closest('form')?.checkSlot?.();wrap.closest("form")?.previewSeries?.();return}
+  if(el=c('[data-jalali-toggle],.jalali-date-display')){e.preventDefault();openLifeDate(el.closest('.jalali-date-wrap'));return}
   if(el=c('[data-example]')){void copyAbout(el.querySelector('span').textContent);return}
   if(c('[data-copy-plus]')){void copyAbout(plusDownload);return}
   if(c('[data-share-plus]')){
