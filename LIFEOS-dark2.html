@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html data-phase="boot" lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#070a1c">
+<meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <title>LIFEOS | دستیار زندگی</title>
 <style>
 :root{
@@ -459,8 +460,61 @@ button{cursor:pointer;background:none;border:0}
 #eventConflict:not(:empty){border-radius:12px;background:#f0617a14;color:#ffafbe;padding:10px;font-size:13px;overflow-wrap:anywhere}
 #eventConflict button{display:block;margin-top:8px;white-space:normal}
 </style>
+<style>
+html:not([data-phase="ready"]) .app,html:not([data-phase="ready"]) #mobileNav,html:not([data-phase="ready"]) #lifeosSaveNotice{display:none!important}
+html:not([data-phase="ready"]) body{overflow:hidden}
+html:not([data-phase="boot"]) #lifeBoot,#lifeBoot [hidden],#authGate [hidden],#resetDialog [hidden]{display:none!important}
+#lifeBoot{position:fixed;inset:0;z-index:1100;isolation:isolate;display:grid;place-items:center;overflow:hidden;text-align:center;background:radial-gradient(ellipse at 38% 38%,#14265188,transparent 53%),radial-gradient(ellipse at 66% 58%,#38237177,transparent 48%),#070a1c;color:#f5f8ff}
+#lifeBoot::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(1px 1px at 23% 38%,#d1eaff 40%,transparent),radial-gradient(1px 1px at 62% 83%,#aeaaff 50%,transparent);background-size:133px 157px,197px 173px;opacity:.5;mask-image:radial-gradient(ellipse,black,transparent 85%)}
+#lifeBoot .boot-core{width:min(310px,86vw);padding:16px}
+#lifeBoot svg{width:128px;max-width:48vw;display:block;margin:auto;overflow:visible;filter:drop-shadow(0 0 15px #5477f576)}
+#lifeBoot strong{display:block;font:500 38px/1.2 Sora,sans-serif;letter-spacing:-1.1px;margin:17px auto 28px}
+#lifeBoot .boot-light{stroke-dasharray:30 270;animation:lightRun 2.8s linear infinite}
+#lifeBoot p{font:14px/2 Vazirmatn,Tahoma,sans-serif;color:#c5cefa}
+#lifeBoot button{margin:16px auto 0}
+@keyframes lightRun{to{stroke-dashoffset:-300}}
+@media(prefers-reduced-motion:reduce){#lifeBoot .boot-light{animation:none;display:none}}
+#authGate .auth-link{min-height:36px;font:13px/1.7 Vazirmatn,Tahoma,sans-serif;color:#bdb5ff;padding:0 2px;background:none;border:none;box-shadow:none}
+#authGate .auth-link:hover{color:white}
+#authForm #forgotPass{display:block;margin:-6px 0 0 auto}
+#recoverForm{font-family:Vazirmatn,Tahoma,sans-serif;max-height:calc(100dvh - 40px);overflow:auto}
+#recoverForm h2,#resetDialog h2{font-size:19px}
+#recoverForm p,#resetDialog p{font-size:13px;line-height:1.9;margin:10px 0 14px}
+#recoverForm .auth-help,#resetDialog .auth-help{color:#bbc6ec}
+#recoverForm .recover-options{display:flex;gap:8px;margin:16px 0}
+#recoverForm .recover-options button{flex:1;padding:0 8px;min-height:40px;background:#ffffff09;box-shadow:none;border:1px solid #838dcc45}
+#recoverForm .recover-options [aria-pressed=true]{background:#735bff38;color:white;border-color:#9384fc}
+#recoverForm a{font-size:13px;color:#88ddff;display:block;margin:10px auto;text-decoration:underline;text-underline-offset:4px}
+#recoverForm #recoverSend{width:100%}
+#recoverForm #recoveryMsg,#resetDialog #resetMsg{color:#ffc7d9;margin:6px 0}
+#resetDialog{margin:auto;max-height:90dvh;overflow:auto}
+#resetDialog input{display:block;width:100%;margin:7px 0 14px}
+#authGate button:disabled,#resetDialog button:disabled{opacity:.55}
+</style>
 </head>
 <body>
+<div id="lifeBoot" role="status" aria-live="polite"><div class="boot-core">
+<svg viewBox="0 0 104 56" fill="none" stroke-width="7" stroke-linecap="round" aria-hidden="true">
+<defs><linearGradient id="bootBlue"><stop stop-color="#35bdff"/><stop offset="1" stop-color="#a067ff"/></linearGradient></defs>
+<path id="bootPath" pathLength="300" d="M52 28C42 16 35 9 26 9A19 19 0 0 0 26 47C45 47 58 9 78 9A19 19 0 0 1 78 47C69 47 62 40 52 28Z" stroke="url(#bootBlue)"/>
+<use href="#bootPath" stroke="#dcfaff" class="boot-light" stroke-width="3"/></svg>
+<strong dir="ltr">LifeOS</strong><p id="bootText">در حال آماده‌سازی برنامه…</p>
+<button type="button" class="btn btn-ghost" id="bootRetry" hidden onclick="location.reload()">تلاش دوباره</button></div></div>
+<script>
+window.lifePhase=phase=>{
+  document.documentElement.dataset.phase=phase;
+  clearTimeout(window.lifeBootTimer);
+  if(phase==='boot'){
+    document.getElementById('bootText').textContent='در حال آماده‌سازی برنامه…';
+    document.getElementById('bootRetry').hidden=true;
+    window.lifeBootTimer=setTimeout(()=>{
+      document.getElementById('bootText').textContent='اتصال طول کشیده. اینترنتت را بررسی کن.';
+      document.getElementById('bootRetry').hidden=false;
+    },15000);
+  }
+};
+window.lifePhase('boot');
+</script>
 <style>
 #authGate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;overflow:auto;background:#070a1c;padding:24px;box-sizing:border-box}#authGate[hidden]{display:none}.authbox{box-sizing:border-box;width:min(388px,100%);padding:30px 26px 34px;border:1px solid rgba(107,120,255,.28);border-radius:18px;background:linear-gradient(145deg,rgba(26,35,77,.94),rgba(18,24,54,.96));box-shadow:0 24px 80px rgba(0,0,0,.24);color:#f3f4ff;font-family:Tahoma,sans-serif;text-align:center}.auth-logo{display:block;width:68px;height:42px;margin:0 auto 12px}#authNameField[hidden]{display:none}.authbox h1{margin:0;font-size:25px;letter-spacing:.02em}.auth-subtitle{margin:8px 0 28px!important;color:#8db0ff!important;font-size:12px}.authbox .auth-help{margin:0 0 18px;text-align:right;color:#aab8ee;line-height:1.9;font-size:13px}.authbox label{display:block;text-align:right;margin:0 0 7px;font-size:13px;font-weight:700}.authbox input{box-sizing:border-box;width:100%;height:44px;padding:0 13px;margin:0 0 14px;border:1px solid rgba(109,124,255,.28);border-radius:11px;background:rgba(8,14,39,.68);color:white;font:14px Tahoma,sans-serif;outline:none}.authbox input:focus{border-color:#735cff;box-shadow:0 0 0 3px rgba(111,83,255,.15)}.authbox input::placeholder{color:#8290b8}.auth-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:9px;margin-top:6px}.authbox button{min-height:44px;padding:0 19px;border:0;border-radius:12px;background:linear-gradient(100deg,#633bf0,#8456ff);box-shadow:0 8px 25px rgba(100,65,255,.25);color:white;font:700 13px Tahoma,sans-serif;cursor:pointer}.authbox button[data-mode=signup]{background:rgba(91,105,170,.18);border:1px solid rgba(131,145,218,.25);box-shadow:none}.authbox button:hover{filter:brightness(1.08)}.auth-error{min-height:24px;color:#ff9aa8;text-align:right;line-height:1.7;font-size:12px}@media(max-width:480px){.authbox{padding:27px 22px 30px}}
 </style>
@@ -478,7 +532,29 @@ button{cursor:pointer;background:none;border:0}
 .password-toggle:is(:hover,:focus-visible,[aria-pressed=true])::before{background:#8764ff42;border-color:#ad9cff99}
 .password-toggle svg{position:relative;display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style>
-<div id="authGate" hidden><form class="authbox" id="authForm"><svg class="auth-logo" viewBox="-4 0 72 40" fill="none" aria-label="لوگوی LIFEOS"><defs><linearGradient id="authLogoGrad" x1="0" y1="20" x2="64" y2="20" gradientUnits="userSpaceOnUse"><stop stop-color="#28d7ee"/><stop offset="1" stop-color="#8b5cff"/></linearGradient></defs><path d="M32 20C25 11 20 6 14 6a14 14 0 1 0 0 28c7 0 12-5 18-14Zm0 0C39 11 44 6 50 6a14 14 0 1 1 0 28c-7 0-12-5-18-14Z" stroke="url(#authLogoGrad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>LIFEOS</h1><p class="auth-subtitle">Your Personal AI Assistant</p><p class="auth-help" id="authHelp">برای ادامه، وارد حساب خود شوید یا حساب جدید بسازید.</p><div id="authNameField" hidden><label for="authName">نامی که دوست داری در برنامه ببینی</label><input id="authName" type="text" maxlength="60" autocomplete="name" placeholder="مثلاً مهسا"></div><label for="authEmail">ایمیل</label><input id="authEmail" type="email" placeholder="name@example.com" autocomplete="email" required><label for="authPassword">گذرواژه</label><div class="password-wrap"><input id="authPassword" type="password" minlength="6" placeholder="حداقل ۶ نویسه" autocomplete="current-password" required><button class="password-toggle" id="togglePassword" type="button" aria-label="نمایش گذرواژه" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><div class="auth-error" id="authError" aria-live="polite"></div><div class="auth-actions"><button type="submit" data-mode="login">ورود</button><button type="submit" data-mode="signup">ساخت حساب</button></div></form></div>
+<div id="authGate" hidden><form class="authbox" id="authForm"><svg class="auth-logo" viewBox="-4 0 72 40" fill="none" aria-label="لوگوی LIFEOS"><defs><linearGradient id="authLogoGrad" x1="0" y1="20" x2="64" y2="20" gradientUnits="userSpaceOnUse"><stop stop-color="#28d7ee"/><stop offset="1" stop-color="#8b5cff"/></linearGradient></defs><path d="M32 20C25 11 20 6 14 6a14 14 0 1 0 0 28c7 0 12-5 18-14Zm0 0C39 11 44 6 50 6a14 14 0 1 1 0 28c-7 0-12-5-18-14Z" stroke="url(#authLogoGrad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>LIFEOS</h1><p class="auth-subtitle">Your Personal AI Assistant</p><p class="auth-help" id="authHelp">برای ادامه، وارد حساب خود شوید یا حساب جدید بسازید.</p><div id="authNameField" hidden><label for="authName">نامی که دوست داری در برنامه ببینی</label><input id="authName" type="text" maxlength="60" autocomplete="name" placeholder="مثلاً مهسا"></div><label for="authEmail">ایمیل</label><input id="authEmail" type="email" placeholder="name@example.com" autocomplete="email" required><label for="authPassword">گذرواژه</label><div class="password-wrap"><input id="authPassword" type="password" minlength="6" placeholder="حداقل ۶ نویسه" autocomplete="current-password" required><button class="password-toggle" id="togglePassword" type="button" aria-label="نمایش گذرواژه" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><button type="button" class="auth-link" id="forgotPass">گذرواژه‌ات را فراموش کردی؟</button><div class="auth-error" id="authError" aria-live="polite"></div><div class="auth-actions"><button type="submit" data-mode="login">ورود</button><button type="submit" data-mode="signup">ساخت حساب</button></div></form>
+<form id="recoverForm" class="authbox" hidden>
+<h2>بازیابی رمز LifeOS</h2>
+<p class="auth-help">ایمیل حساب قبلی‌ات را وارد کن. نیازی به ساخت حساب جدید نیست.</p>
+<div class="recover-options"><button type="button" data-route="telegram" aria-pressed="true">تلگرام متصل</button><button type="button" data-route="email" aria-pressed="false">لینک ایمیل</button></div>
+<label for="recoverEmail">ایمیل حساب LifeOS</label><input id="recoverEmail" autocomplete="username" type="email" required placeholder="name@example.com">
+<div id="telegramStep"><p class="auth-help">از تلگرامی که قبلاً به همین حساب وصل کردی ربات را باز کن و Start را بزن. اگر کد نیامد، «بازیابی رمز» را برای ربات بفرست.</p>
+<a href="https://t.me/MassistantNbot?start=recover" target="_blank" rel="noopener noreferrer">گرفتن کد از ربات تلگرام</a>
+<label for="recoverOtp">کد یک‌بارمصرف ربات</label><input id="recoverOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></div>
+<p class="auth-help" id="mailStep" hidden>اگر سرویس ایمیل برای حسابت در دسترس باشد، لینک تعیین رمز جدید برایت ارسال می‌شود. پوشهٔ هرزنامه را هم بررسی کن.</p>
+<button type="submit" id="recoverSend">تأیید کد</button>
+<p id="recoveryMsg" role="status"></p>
+<button class="auth-link" type="button" id="returnLogin">بازگشت به ورود</button>
+<a href="https://accounts.google.com/signin/recovery" target="_blank" rel="noopener noreferrer">بازیابی رمز خود Gmail در گوگل</a>
+</form>
+</div>
+<dialog class="modal" id="resetDialog" aria-labelledby="resetTitle"><form class="modal-inner" id="resetForm">
+<h2 id="resetTitle">تعیین رمز جدید LifeOS</h2><p class="auth-help" id="resetHint"></p>
+<label for="nextPassword">گذرواژهٔ جدید</label><input class="field" id="nextPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="حداقل ۸ نویسه">
+<label for="repeatPassword">تکرار گذرواژه</label><input class="field" id="repeatPassword" type="password" minlength="8" required autocomplete="new-password">
+<p role="status" id="resetMsg"></p>
+<div class="form-actions"><button class="btn btn-primary" type="submit" id="resetSave">ذخیرهٔ رمز جدید</button><button type="button" class="btn btn-ghost" id="resetCancel">انصراف</button></div>
+</form></dialog>
 
 <!-- shared SVG defs (kept outside hidden pages so gradients always resolve) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -658,6 +734,7 @@ const nowD=new Date();const tj=g2j(nowD.getFullYear(),nowD.getMonth()+1,nowD.get
 let jm={y:tj[0],m:tj[1]};
 let selDay=today();
 let current='dashboard',tq='',tf='all',nq='';
+window.lifeosResetView=()=>{current='dashboard';tq=nq='';tf='all';document.getElementById('globalSearch').value='';nav();window.scrollTo(0,0)};
 function monthInfo(){const g=j2g(jm.y,jm.m,1);const first=new Date(Date.UTC(g[0],g[1]-1,g[2],12));const ny=jm.m===12?jm.y+1:jm.y,nm=jm.m===12?1:jm.m+1;const n=j2g(ny,nm,1);const next=new Date(Date.UTC(n[0],n[1]-1,n[2],12));return{first,len:Math.round((next-first)/864e5),start:(first.getUTCDay()+1)%7}}
 const isoOf=(first,d)=>new Date(first.getTime()+(d-1)*864e5).toISOString().slice(0,10);
 const hasItems=ds=>data.events.some(e=>e.date===ds)||data.reminders.some(r=>r.date===ds)||data.tasks.some(t=>t.date===ds&&!t.done);
@@ -1037,7 +1114,7 @@ function settingsPage(){
   <section class="card"><div class="card-head"><h3>${ic('link',18)}اتصال ربات تلگرام</h3></div><p class="note-small">حساب LIFEOS را امن و موقت به چت تلگرام خود پیوند بده تا ربات بتواند کارها و یادآورها را با همین حساب همگام کند.</p><button class="btn btn-primary" type="button" onclick="window.connectLifeosTelegram?.()">اتصال به @MassistantNbot</button><div id="telegramStatus" style="margin-top:12px"></div></section>
 
 
-    <section class="card" style="grid-column:1/-1"><div class="card-head"><h3>${ic('link',18)}حساب و دسترسی</h3></div><p class="note-small">اطلاعات هر حساب جداگانه نگهداری می‌شود. خروج از حساب، داده‌های ذخیره‌شده را حذف نمی‌کند.</p><button class="btn btn-ghost" type="button" data-logout>خروج از حساب</button></section></div>`;
+    <section class="card" style="grid-column:1/-1"><div class="card-head"><h3>${ic('link',18)}حساب و دسترسی</h3></div><p class="note-small">اطلاعات هر حساب جداگانه نگهداری می‌شود. خروج از حساب، داده‌های ذخیره‌شده را حذف نمی‌کند.</p><button class="btn btn-ghost" type="button" data-change-password>تغییر گذرواژه</button> <button class="btn btn-ghost" type="button" data-logout>خروج از حساب</button></section></div>`;
 }function render(anim){
   syncAlerts();
   document.querySelectorAll('.page').forEach(p=>{const on=p.id===current;p.classList.toggle('active',on);if(!on)p.innerHTML=''});
@@ -1783,7 +1860,7 @@ window.applyLifeosCloudData=(d)=>{alertReady=true;data=d;['tasks','notes','event
 })();
 </script>
 <script defer src="./plus-update.js"></script>
-<script type="module" src="./supabase-app.js?bell=1"></script>
+<script type="module" src="./supabase-app.js?recovery=2"></script>
 </body>
 </html>
 

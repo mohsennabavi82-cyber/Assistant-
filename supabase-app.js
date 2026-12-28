@@ -21,7 +21,7 @@ const emptyDashboard = () => ({ tasks: [], notes: [], events: [], reminders: [],
 
 window.lifeosSignOut = async () => {
   await flush(state);
-  const { error } = await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({scope:'local'});
   if (error) {
     errorBox.textContent = error.message;
     throw error;
@@ -156,6 +156,9 @@ async function loadUser(user) {
   state=null;clearTimeout(saveTimer);saveNotice(null,null);
   window.lifeosUser = user;
   if (!user) {
+    window.lifePhase('login');
+    document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+    window.lifeosResetView?.();
     window.lifeosDisplayName = "";
     gate.hidden = false;
     if (app) app.style.visibility = "hidden";
@@ -163,6 +166,7 @@ async function loadUser(user) {
     return;
   }
 
+  window.lifePhase('boot');
   // Keep the previous account's dashboard hidden until the new user's data is loaded.
   gate.hidden = true;
   if (app) app.style.visibility = "hidden";
@@ -183,9 +187,12 @@ async function loadUser(user) {
     window.applyLifeosCloudData?.(clone(base));
     gate.hidden = true;
     if (app) app.style.visibility = "visible";
+    window.lifePhase('ready');
+    byId('authPassword').value='';
   } catch (err) {
     if(ticket!==generation)return;
     state=null;
+    window.lifePhase('login');
     errorBox.textContent = "خطای اتصال به دیتابیس: " + err.message;
     gate.hidden = false;
     if (app) app.style.visibility = "hidden";
@@ -243,5 +250,122 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-supabase.auth.onAuthStateChange((_event, session) => { void loadUser(session?.user || null); });
-
+const byId=id=>document.getElementById(id);
+const recoverForm=byId('recoverForm'),resetDialog=byId('resetDialog');
+let route='telegram',verifying=false,resetUser=null,changing=false;
+let recovering=location.hash.includes('type=recovery')&&location.hash.includes('access_token=');
+const brokenLink=/[?#&](?:error_code|error)=/.test(location.hash+location.search);
+function switchRoute(value){
+  route=value;
+  const tg=value==='telegram';
+  byId('telegramStep').hidden=!tg;byId('mailStep').hidden=tg;
+  byId('recoverOtp').disabled=!tg;
+  byId('recoverSend').textContent=tg?'تأیید کد':'ارسال لینک بازیابی';
+  byId('recoveryMsg').textContent='';
+  recoverForm.querySelectorAll('[data-route]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.route===route)));
+}
+function clearLogin(){
+  form.reset();nameField.hidden=true;nameInput.required=false;
+  byId('authPassword').type='password';
+  byId('togglePassword').setAttribute('aria-pressed','false');
+  byId('togglePassword').setAttribute('aria-label','نمایش گذرواژه');
+  byId('authHelp').textContent='برای ادامه، وارد حساب خود شوید یا حساب جدید بسازید.';
+  errorBox.textContent='';recoverForm.reset();recoverForm.hidden=true;form.hidden=false;
+}
+byId('forgotPass').onclick=()=>{
+  byId('recoverEmail').value=byId('authEmail').value.trim();
+  byId('authPassword').value='';form.hidden=true;recoverForm.hidden=false;
+  switchRoute('telegram');byId('recoverEmail').focus();
+};
+byId('returnLogin').onclick=()=>{
+  if(verifying)return;
+  byId('authEmail').value=byId('recoverEmail').value;
+  recoverForm.reset();recoverForm.hidden=true;form.hidden=false;
+  errorBox.textContent='';byId('authEmail').focus();
+};
+recoverForm.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{if(!verifying)switchRoute(b.dataset.route)});
+function openReset(user,fromRecovery){
+  if(!user)return;
+  recovering=fromRecovery;resetUser=user.id;
+  if(fromRecovery){
+    ++generation;clearTimeout(saveTimer);
+    state=null;gate.hidden=true;window.lifePhase('reset');
+    document.querySelectorAll('dialog[open]').forEach(d=>{if(d!==resetDialog)d.close()});
+    try{sessionStorage.setItem('lifeReset',user.id)}catch{}
+  }
+  byId('resetHint').textContent='حساب '+user.email+' • این تغییر فقط برای ورود به LifeOS است.';
+  byId('resetForm').reset();byId('resetMsg').textContent='';
+  if(!resetDialog.open)resetDialog.showModal();
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-change-password]'))openReset(window.lifeosUser,false)});
+recoverForm.onsubmit=async e=>{
+  e.preventDefault();if(verifying)return;
+  const email=byId('recoverEmail').value.trim(),msg=byId('recoveryMsg');
+  const token=byId('recoverOtp').value.trim().replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16));
+  if(route==='telegram'&&!/^\d{6,10}$/.test(token)){msg.textContent='کد عددی ربات را وارد کن.';return}
+  verifying=true;byId('recoverSend').disabled=true;msg.textContent='در حال بررسی…';
+  try{
+    if(route==='email'){
+      const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:new URL(location.pathname,location.origin).href});
+      if(error)throw error;
+      msg.textContent='اگر این آدرس امکان دریافت لینک داشته باشد، ایمیل برایت ارسال می‌شود. پوشهٔ هرزنامه را هم بررسی کن.';
+    }else{
+      const {data,error}=await supabase.auth.verifyOtp({email,token,type:'recovery'});
+      if(error||!data?.session)throw error||Error();
+      byId('recoverOtp').value='';openReset(data.session.user,true);
+    }
+  }catch(err){
+    msg.textContent=err?.status===429?'کمی صبر کن و دوباره تلاش کن.':route==='email'?'ارسال ایمیل در دسترس نیست. اگر تلگرام را قبلاً وصل کرده‌ای، از آن استفاده کن.':'ایمیل یا کد معتبر نیست یا کد منقضی شده. اتصال اینترنت را هم بررسی کن.';
+  }finally{verifying=false;byId('recoverSend').disabled=false}
+};
+function endReset(){
+  try{sessionStorage.removeItem('lifeReset')}catch{}
+  recovering=false;resetUser=null;byId('resetForm').reset();resetDialog.close();
+}
+async function cancelReset(){
+  if(changing)return;
+  if(recovering){
+    const {error}=await supabase.auth.signOut({scope:'local'});
+    if(error){byId('resetMsg').textContent='خروج انجام نشد. دوباره تلاش کن.';return}
+  }
+  endReset();
+}
+resetDialog.oncancel=e=>{e.preventDefault();void cancelReset()};
+byId('resetCancel').onclick=cancelReset;
+byId('resetForm').onsubmit=async e=>{
+  e.preventDefault();if(changing)return;
+  const password=byId('nextPassword').value,msg=byId('resetMsg');
+  if(password!==byId('repeatPassword').value){msg.textContent='دو گذرواژه یکسان نیستند.';return}
+  changing=true;byId('resetSave').disabled=true;msg.textContent='در حال ذخیره…';
+  try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session||session.user.id!==resetUser)throw Error();
+    const {data,error}=await supabase.auth.updateUser({password});
+    if(error)throw error;
+    const go=recovering;endReset();clearLogin();
+    if(go)await loadUser(data.user);
+    const t=byId('toast');t.textContent='گذرواژهٔ LifeOS تغییر کرد.';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000);
+  }catch(err){
+    msg.textContent=err?.code==='same_password'?'رمز جدید باید با رمز قبلی متفاوت باشد.':'رمز ذخیره نشد. رمز قوی‌تری انتخاب کن یا دوباره وارد حساب شو.';
+  }finally{changing=false;byId('resetSave').disabled=false}
+};
+supabase.auth.onAuthStateChange((event,session)=>{
+  const user=session?.user;
+  if(event==='SIGNED_OUT'){
+    endReset();clearLogin();void loadUser(null);return;
+  }
+  if(verifying&&user)return;
+  if(!user){
+    if(recovering&&event==='INITIAL_SESSION')recovering=false;
+    void loadUser(null);
+    if(brokenLink)errorBox.textContent='لینک معتبر نیست یا منقضی شده است. دوباره درخواست بده.';
+    return;
+  }
+  let pending=false;
+  try{pending=sessionStorage.getItem('lifeReset')===user.id}catch{}
+  if(event==='PASSWORD_RECOVERY'||pending||recovering){
+    if(!changing&&!resetDialog.open)openReset(user,true);
+    return;
+  }
+  if(!changing)void loadUser(user);
+});

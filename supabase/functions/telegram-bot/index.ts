@@ -799,10 +799,37 @@ async function handleMessage(message:Record<string,unknown>){
     throw e;
   }
 }
+async function recoverPrivate(chatId:number){
+  const readLink=async()=>await db("lifeos_telegram_links?select=user_id,linked_at&chat_id=eq."+chatId+"&linked_at=not.is.null&limit=2");
+  const reply=(text:string)=>sendMessage(chatId,text,{protect_content:true});
+  try {
+    const links=await readLink();
+    if(links.length!==1)return reply("بازیابی فقط از تلگرام خصوصی که از قبل به یک حساب LIFEOS متصل بوده امکان‌پذیر است. از بخش فراموشی رمز، روش ایمیل را امتحان کن.");
+    const {user_id:id,linked_at:stamp}=links[0];
+    const admin=SUPABASE_URL+"/auth/v1/admin/";
+    const lookup=await fetch(admin+"users/"+encodeURIComponent(id),{headers:dbHeaders()});
+    if(!lookup.ok)throw Error();
+    const user=await lookup.json();
+    if(user.id!==id||!user.email||user.deleted_at||Date.parse(user.banned_until)>Date.now())throw Error();
+    if(Date.now()-Date.parse(user.recovery_sent_at)<60000)return reply("قبل از درخواست دوباره، یک دقیقه صبر کن.");
+    const res=await fetch(admin+"generate_link",{method:"POST",headers:dbHeaders(),body:JSON.stringify({type:"recovery",email:user.email})});
+    if(!res.ok)throw Error();
+    const info=await res.json();
+    const current=await readLink();
+    if(current.length!==1||current[0].user_id!==id||current[0].linked_at!==stamp||
+       (info.id??info.user?.id)!==id||info.verification_type!=="recovery"||!/^\d{6,10}$/.test(info.email_otp||""))throw Error();
+    await sendMessage(chatId,"🔐 کد یک‌بارمصرف بازیابی رمز LIFEOS\n\n<code>"+info.email_otp+"</code>\n\nاین کد را فقط در صفحهٔ بازیابی LIFEOS وارد کن. آن را برای هیچ‌کس، حتی پشتیبانی، نفرست. اگر خودت درخواست ندادی، از این کد استفاده نکن.",{protect_content:true,parse_mode:"HTML"});
+  }catch{return reply("دریافت کد ممکن نشد. کمی بعد دوباره تلاش کن یا بازیابی با ایمیل را بزن.");}
+}
 async function processMessage(message: Record<string, unknown>) {
   const chat = message.chat as { id?: number; type?: string } | undefined;
   const chatId = chat?.id;
   const rawText = typeof message.text === "string" ? message.text.trim() : "";
+  if(/^\/(?:start\s+recover|recover)(?:@MassistantNbot)?$/i.test(rawText)||rawText==="بازیابی رمز"){
+    if(!chatId||chat?.type!=="private"||chatId<1||(message.from as {id?:number})?.id!==chatId)return;
+    PRIVATE_CHAT_IDS.add(chatId);
+    return recoverPrivate(chatId);
+  }
   const text = cleanCommand(rawText);
   if(chatId && chat?.type==="private" && message.voice){
     PRIVATE_CHAT_IDS.add(chatId);
