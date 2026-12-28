@@ -153,6 +153,16 @@ button{cursor:pointer;background:none;border:0}
 .btn-hero{display:inline-flex;align-items:center;gap:10px;padding:11px 22px;border-radius:12px;font-weight:700;font-size:13.5px;color:#fff;
   background:linear-gradient(135deg,rgba(124,92,255,.95),rgba(84,70,238,.95));border:1px solid rgba(190,180,255,.5);box-shadow:0 0 24px rgba(124,92,255,.55),inset 0 1px 0 rgba(255,255,255,.3)}
 .btn-hero:hover{transform:translateY(-1px)}
+#quickEntry{margin:auto;max-height:88dvh;overflow:auto}
+#quickHeading{font-size:20px;margin-bottom:14px}
+#quickText{margin-top:8px;resize:vertical;min-height:90px;line-height:1.9}
+#quickTypes{display:flex;gap:6px;flex-wrap:wrap}
+#quickTypes button{flex:auto;font:inherit;font-size:12px;color:#d5d9ff;padding:8px 6px;border-radius:11px;background:#888bff13;border:1px solid #969aff35}
+#quickTypes button[aria-pressed=true]{background:#875fff44;color:white;border-color:#ab98ff}
+#quickResult{color:#c8cff7;line-height:1.95;font-size:13px;border-radius:14px;padding:12px;background:#0b143b88;overflow-wrap:anywhere;white-space:pre-line}
+#quickResult b{color:#78ebff}
+#quickResult.invalid{color:#ffb4c7}
+#quickSave:disabled{opacity:.55;cursor:default}
 .robot{position:absolute;left:4%;bottom:0;height:95%;width:auto;z-index:1;pointer-events:none;filter:drop-shadow(0 0 18px rgba(124,92,255,.55))}
 @keyframes float{50%{transform:translateY(-7px)}}
 
@@ -537,6 +547,20 @@ button{cursor:pointer;background:none;border:0}
 </nav>
 <div class="toast" id="toast" role="status"></div>
 <dialog class="modal" id="modal"><div class="modal-inner" id="modalContent"></div></dialog>
+<dialog class="modal" id="quickEntry" aria-labelledby="quickHeading"><div class="modal-inner">
+ <h2 id="quickHeading">ثبت سریع</h2>
+ <form id="quickForm" class="form-grid">
+ <label>چی می‌خوای ثبت کنی؟<textarea id="quickText" class="field" rows="3" maxlength="1500" placeholder="مثلاً فردا از ساعت ۳ تا ۵ کلاس دارم" required></textarea></label>
+ <div id="quickTypes" role="group" aria-label="نوع درخواست">
+ <button type="button" data-kind="" aria-pressed="true">خودکار</button>
+ <button type="button" data-kind="event">رویداد</button>
+ <button type="button" data-kind="reminder">یادآور</button>
+ <button type="button" data-kind="task">وظیفه</button>
+ <button type="button" data-kind="note">یادداشت</button>
+ </div>
+ <div id="quickResult" role="status" aria-live="polite"></div>
+ <div class="form-actions"><button class="btn btn-primary" type="submit" id="quickSave">ثبت</button><button type="button" class="btn btn-ghost" id="quickCancel">انصراف</button></div>
+ </form></div></dialog>
 <dialog class="modal" id="bellCenter" aria-labelledby="bcTitle"><div class="modal-inner">
   <div class="bc-top"><h2 id="bcTitle">مرکز اعلان‌ها</h2><button class="btn btn-ghost" id="bcClose">بستن</button></div>
   <div id="bcNews"></div><div id="bcPersonal"></div>
@@ -694,7 +718,7 @@ function dashboard(){
   const remActive=data.reminders.filter(r=>r.date>=T).length;
   return `<div class="dash">
   <div class="card c-hero hero">${heroBg}
-    <div class="hero-text"><h2>سلام <bdi>${esc(USER)}</bdi>! 👋</h2><p>آماده‌ام تا به تو در مدیریت بهتر زندگی کمک کنم.</p></div>
+    <div class="hero-text"><h2>سلام <bdi>${esc(USER)}</bdi>! 👋</h2><p>آماده‌ام تا به تو در مدیریت بهتر زندگی کمک کنم.</p><button class="btn-hero" type="button" data-quick-entry aria-haspopup="dialog" aria-controls="quickEntry">${ic('bolt',17)}ثبت سریع</button></div>
     ${robotSvg}
   </div>
   <div class="card c-ring ring-card deco"><h3>پیشرفت کلی شما</h3>
@@ -1062,6 +1086,7 @@ function resetComposer(){
 function refreshBell(){
   const uid=window.lifeosUser?.id||null;
   if(uid!==bellOwner){
+    document.getElementById('quickEntry')?.close();
     bellOwner=uid;newsSerial++;bulletins=[];publisher=false;newsAt=0;newsStatus='';
     bellCenter.close();bc('Compose').open=false;bc('Body').value='';resetComposer();
     if(uid)void fetchNews();
@@ -1131,6 +1156,427 @@ function tickBell(){
 document.addEventListener('visibilitychange',tickBell);
 setInterval(tickBell,30000);
 
+// Text-only quick entry. Persian scheduling grammar adapted from telegram-bot.
+(()=>{
+const quickZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Tehran';
+function todayISO() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: quickZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function normalizeReminderText(value) {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[يى]/g, "ی").replace(/ك/g, "ک")
+    .replace(/[\u200c\u200f]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function addTehranDays(iso, days) {
+  const date = new Date(`${iso}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function tehranWeekday(iso) {
+  return (new Date(`${iso}T12:00:00Z`).getUTCDay() + 1) % 7; // Saturday = 0
+}
+
+function tehranMinutesNow() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: quickZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return Number(values.hour) * 60 + Number(values.minute);
+}
+
+function persianCalendarParts(iso) {
+  const parts = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", {
+    timeZone: quickZone, year: "numeric", month: "numeric", day: "numeric",
+  }).formatToParts(new Date(iso + "T12:00:00Z"));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return { year: Number(values.year), month: Number(values.month), day: Number(values.day) };
+}
+
+function persianToGregorian(year, month, day) {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const approximate = Date.UTC(year + 621, 2, 20 + Math.round((month - 1) * 30.44) + day - 1);
+  for (let offset = -20; offset <= 20; offset++) {
+    const candidate = new Date(approximate + offset * 86_400_000).toISOString().slice(0, 10);
+    const parts = persianCalendarParts(candidate);
+    if (parts.year === year && parts.month === month && parts.day === day) return candidate;
+  }
+  return null;
+}
+
+// Convert spoken clock arithmetic before the shared event/reminder parser.
+function spokenClocks(input) {
+  const values ={
+    صفر:0,یک:1,یه:1,دو:2,سه:3,چهار:4,چار:4,پنج:5,شش:6,شیش:6,هفت:7,هشت:8,نه:9,
+    ده:10,یازده:11,دوازده:12,سیزده:13,چهارده:14,چارده:14,
+    پانزده:15,پونزده:15,شانزده:16,شونزده:16,هفده:17,هیفده:17,هجده:18,هیجده:18,
+    نوزده:19,بیست:20,سی:30,چهل:40,پنجاه:50
+  };
+  const names=Object.keys(values).sort((a,b)=>b.length-a.length);
+  const units=names.filter(k=>values[k]>0&&values[k]<10).join("|");
+  const hour="(?:بیست\\s*و\\s*(?:یک|یه|دو|سه)|"+names.filter(k=>values[k]<=20).join("|")+"|\\d{1,2})";
+  const amount="(?:(?:یه|یک|1)?\\s*ربع|نیم(?:\\s*ساعت)?|(?:بیست|سی|چهل|پنجاه)\\s*و\\s*(?:"+units+")|"+names.join("|")+"|\\d{1,2})";
+  const number=(s) =>{
+    const v=s.trim();
+    if(v.endsWith("ربع"))return 15;
+    if(v.startsWith("نیم"))return 30;
+    const pair=v.match(/^(بیست|سی|چهل|پنجاه)\s*و\s*(.+)$/);
+    return pair?values[pair[1]]+values[pair[2]]:values[v]??Number(v);
+  };
+  const before="("+amount+")\\s*(?:دقیقه|دیقه)?\\s+(?:مونده\\s+|مانده\\s+)?به\\s*(?:ساعت\\s*)?("+hour+")";
+  const after="("+hour+")\\s*و\\s*("+amount+")(?:\\s*(?:دقیقه|دیقه))?";
+  const pattern=new RegExp("(?<![\\p{L}\\d:])(?:"+before+"|"+after+")(?=$|[^\\p{L}\\d]|صبح|عصر|شب)","gu");
+  return input.replace(/ساعت(?=چار|شیش|شش|یه|یک|دو|سه|پنج|هفت|هشت|نه|ده|ربع|\d)/g,"ساعت ")
+    .replace(/نصف\s*شب|نیمه\s*شب/g,"شب")
+    .replace(pattern,(full,m1,h1,h2,m2)=>{
+      const h=number(h1??h2),m=number(m1??m2);
+      if(h>23 || m>59 || (h===0 && h1))return " 99:99 ";
+      const clockHour=h1 && m ? (h===1?12:h-1):h;
+      const minute=h1 && m?60-m:m;
+      return " "+clockHour+":"+String(minute).padStart(2,"0")+" ";
+    })
+    .replace(/(?<!\p{L})(چار|شیش)(?!\p{L})/gu,(_,v)=>v==="چار"?"چهار":"شش")
+    .replace(/ساعت\s+(بیست\s*و\s*(?:یک|یه|دو|سه)|سیزده|چهارده|چارده|پانزده|پونزده|شانزده|شونزده|هفده|هیفده|هجده|هیجده|نوزده|بیست)(?!\p{L})/gu,(_,v)=>"ساعت "+number(v))
+    .replace(/\s+/g," ").trim();
+}
+
+function repeatDates(first,days,count){
+  const dates =[];
+  if(!days.length || !Number.isInteger(count) || count<1 || count>60)return dates;
+  for(let i=0;i<420 && dates.length<count;i++){
+    const d=new Date(Date.parse(first+"T12:00:00Z")+i*86400000);
+    if(days.includes((d.getUTCDay()+1)%7))dates.push(d.toISOString().slice(0,10));
+  }
+  return dates;
+}
+
+function readSeries(text){
+  const day=String.raw`(?:(?:یک|دو|سه|چار|چهار|پنج)\s*)?شنبه|جمعه`;
+  const m=text.match(new RegExp("(?<!\\p{L})(?:هر\\s*(?:روز|هفته(?:\\s+(?:"+day+"))?|(?:"+day+"))|روزانه|هفتگی)(?:\\s*ها)?(?:\\s*(?:و|،|,)\\s*(?:هر\\s*)?(?:"+day+")(?:\\s*ها)?)*(?![\\p{L}])","u"));
+  if(!m)return {text,rule:undefined};
+  const names=["شنبه","یکشنبه","دوشنبه","سهشنبه","چهارشنبه","پنجشنبه","جمعه"];
+  const days=(m[0].match(new RegExp(day,"g"))||[]).map(x=>names.indexOf(x.replace(/\s/g,"").replace("چار","چهار")));
+  const countMatch=text.match(/(?:برای\s+|به مدت\s+)?(\d+|دو|سه|چهار|پنج|شش|شیش|هفت|هشت|نه|ده|دوازده)\s*(?:بار|نوبت)(?!\p{L})/u);
+  const words ={دو:2,سه:3,چهار:4,پنج:5,شش:6,شیش:6,هفت:7,هشت:8,نه:9,ده:10,دوازده:12};
+  const count=countMatch?(words[countMatch[1]]??Number(countMatch[1])):8;
+  return {text:text.replace(m[0]," ").replace(countMatch?.[0]||""," ").trim(),
+    rule:{days:/روز/.test(m[0])?[0,1,2,3,4,5,6]:days,count}};
+}
+function parseNaturalReminder(raw, kind = "reminder") {
+  let text = normalizeReminderText(raw.normalize("NFKC")).replace(/[\u064B-\u065F\u0670ـ]/g,"")
+    .replace(/(?<!\p{L})باش\s+گاه(?!\p{L})/gu,"باشگاه");
+  const series=readSeries(text);
+  text=series.text;
+  // Extract the complete weekday before matching hours or ranges.
+  const dayMatch = text.match(/(?<![\p{L}\d])(?:(?:روز\s+)?(یک|یه|دو|سه|چهار|چار|پنج|[1-5])?\s*شنب[هۀ]|(?:روز\s+)?جمعه)(?:\s+(هفته\s+(?:بعد|آینده)|بعدی|آینده|این هفته|بعد))?(?![\p{L}\d])/u);
+  const dayNumbers ={یک:1,یه:1,دو:2,سه:3,چهار:4,چار:4,پنج:5};
+  const weekday=dayMatch ? (dayMatch[0].includes("جمعه") ? 6 : dayNumbers[dayMatch[1]] ?? Number(dayMatch[1]||0)) : null;
+  if(dayMatch)text=text.replace(dayMatch[0]," ").replace(/\s+/g," ").trim();
+  text=spokenClocks(text);
+  const reminderCue = /یادم\s*(?:بنداز|بیار)|(?:برام|برای\s*من|به\s*من)?\s*یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره|(?:آلارم|زنگ(?!\s+بزن)|هشدار)(?:\s+(?:بذار|بگذار|تنظیم\s*کن|ثبت\s*کن))?/;
+  const gymEvent = /باشگاه/.test(text) && (!!series.rule || /\d{1,2}:\d{2}|ساعت|دارم|داریم|میرم|می\s*روم|برم|صبح|عصر|شب/.test(text));
+  const cue = kind === "event" ? gymEvent ? /باشگاه/ : /رویداد|جلسه|قرار|ملاقات|وقت\s*(?:دکتر|قرار)|عروسی|مهمانی|کلاس|مصاحبه|سفر|دورهمی/ : reminderCue;
+  if (kind === "event" && reminderCue.test(text)) return { handled: false          };
+
+  const numberWords = {
+    یک: 1, یه: 1, دو: 2, سه: 3, چهار: 4, پنج: 5, شش: 6,
+    هفت: 7, هشت: 8, نه: 9, ده: 10, یازده: 11, دوازده: 12,
+  };
+  let endTime;
+  if (kind === "event") {
+    const clock = String.raw`(\d{1,2}|دوازده|یازده|ده|نه|هشت|هفت|شش|پنج|چهار|سه|دو|یک|یه)(?:\s*[:٫.]\s*(\d{1,2})|\s*و\s*(نیم))?\s*(صبح|بامداد|عصر|شب|بعد\s*از\s*ظهر|ظهر)?`;
+    const range = text.match(new RegExp("(?:^|\\s)(?:از\\s*)?(?:ساعت\\s*)?" + clock + "\\s*تا\\s*(?:ساعت\\s*)?" + clock + "(?=$|[\\s،,.!?؟])"));
+    if (range && (cue.test(text) || /(?:از|ساعت)\s*\d{1,2}:\d{2}\s*تا/.test(text) || /باشگاه|درس بخونم|مطالعه|تمرین|ورزش/.test(text))) {
+      const invalid = { handled: true, error: "بازه را در یک روز و با پایان بعد از شروع بنویس. مثلاً «فردا از ساعت ۱۵ تا ۱۷ کلاس دارم»." };
+      const hourAt = (i) => numberWords[range[i]] ?? Number(range[i]);
+      const minuteAt = (i) => Number(range[i+1] || (range[i+2] ? 30 : 0));
+      const convert = (h, period) => {
+        if (!period || h > 12) return h;
+        if (/صبح|بامداد/.test(period)) return h % 12;
+        return h === 12 ? (period === "شب" ? 0 : 12) : h + 12;
+      };
+      const first = hourAt(1), last = hourAt(5);
+      const startPeriod = range[4] || (first < 7 && last === 12 && range[8] === "ظهر" ? "صبح" : range[8]) || "";
+      const startHour = startPeriod ? convert(first,startPeriod) : first >= 1 && first <= 6 ? first+12 : first;
+      const endHour = range[8] ? convert(last,range[8]) : last >= 1 && last < 12 && (startHour >= 12 || (startHour >= 7 && last < 7 && !range[4])) ? last+12 : last;
+      if (startHour>23 || endHour>23 || minuteAt(1)>59 || minuteAt(5)>59 ||
+          endHour*60+minuteAt(5)<=startHour*60+minuteAt(1) || text.includes("|")) return invalid;
+      const fmt = (h,m) => String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");
+      endTime = fmt(endHour,minuteAt(5));
+      text = text.replace(range[0], " ساعت "+fmt(startHour,minuteAt(1))+" ").trim();
+    } else if (cue.test(text) && /(?:از\s+|ساعت\s*)\S+\s+تا\s/.test(text)) {
+      return { handled: true, error: "زمان پایان را هم دقیق بنویس، مثلاً از ساعت ۱۵ تا ۱۷." };
+    }
+  }
+  if (!endTime && !cue.test(text)) return { handled: false          };
+  const persianMonths = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+  const monthPattern = persianMonths.join("|");
+  const persianDateMatch = text.match(new RegExp("(\\d{1,2})\\s*(" + monthPattern + ")(?:\\s*(\\d{4}))?|(" + monthPattern + ")\\s*(\\d{1,2})(?:\\s*(\\d{4}))?"));
+  const persianDay = persianDateMatch ? Number(persianDateMatch[1] || persianDateMatch[5]) : 0;
+  const persianMonthName = persianDateMatch?.[2] || persianDateMatch?.[4] || "";
+  const persianMonth = persianMonths.indexOf(persianMonthName) + 1;
+  const persianYearInText = Number(persianDateMatch?.[3] || persianDateMatch?.[6] || 0);
+  const timeSearchText = text
+    .replace(/\b20\d{2}-\d{1,2}-\d{1,2}\b/g, " ")
+    .replace(persianDateMatch?.[0] || "", " ")
+    .replace(/پس\s*فردا|فردا|امروز|امشب/g, " ")
+    .replace(/\d{1,2}\s*روز\s*(?:دیگه|دیگر|بعد)/g, " ");
+  const numberClock = timeSearchText.match(/ساعت\s*(\d{1,2})(?:(?:\s*[:٫.]\s*(\d{1,2}))|(?:\s*و\s*(نیم)))?/);
+  const wordClock = timeSearchText.match(/ساعت\s*(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?/);
+  const bareNumberClock = timeSearchText.match(/(\d{1,2})(?:(?:\s*[:٫.]\s*(\d{1,2}))|(?:\s*و\s*(نیم)))?/);
+  const bareWordClock = timeSearchText.match(/(?<!\p{L})(یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده)(?:\s*و\s*(نیم))?(?!\p{L})/u);
+  let timeMatch = numberClock || wordClock || bareNumberClock || bareWordClock;
+  if (!timeMatch) return { handled: true, error: kind === "event" ? "ساعت رویداد را هم بگو؛ مثلاً «فردا ساعت ۵ جلسه با علی دارم»." : "ساعت را هم بگو؛ مثلاً «۱۱ آذر ساعت ۳ یادم بنداز برم بانک»." };
+  let hour = 0, minute = 0;
+  if (numberClock || bareNumberClock) {
+    timeMatch = numberClock ?? bareNumberClock;
+    hour = Number(timeMatch[1]);
+    minute = timeMatch[2] ? Number(timeMatch[2]) : timeMatch[3] ? 30 : 0;
+  } else {
+    timeMatch = wordClock ?? bareWordClock;
+    hour = numberWords[timeMatch[1]];
+    minute = timeMatch[2] ? 30 : 0;
+  }
+  if (hour < 0 || hour > 24 || minute < 0 || minute > 59 || (hour === 24 && minute !== 0)) {
+    return { handled: true, error: kind === "event" ? "ساعت رویداد را درست متوجه نشدم؛ مثلاً «فردا ساعت ۱۷:۳۰ جلسه دارم»." : "ساعت را درست متوجه نشدم. مثلاً «فردا ساعت ۱۷:۳۰ یادم بنداز…» بنویس." };
+  }
+  const hasMorning = /صبح|بامداد/.test(text);
+  const hasEvening = /عصر|شب|بعد\s*از\s*ظهر|ظهر/.test(text);
+  if (hour === 24) hour = 0;
+  else if (!endTime && hasEvening && hour > 0 && hour < 12) hour += 12;
+  else if (!endTime && (hasMorning || /شب/.test(text)) && hour === 12) hour = 0;
+  else if (!endTime && !hasMorning && !hasEvening && hour >= 1 && hour <= 6) hour += 12;
+  const time = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+
+  let date = todayISO();
+  let datePhrase = "";
+  let explicitDate = false;
+  const relative = text.match(/پس\s*فردا|فردا|امروز/);
+  if (persianDateMatch) {
+    datePhrase = persianDateMatch[0];
+    explicitDate = true;
+    const currentPersian = persianCalendarParts(todayISO());
+    let targetYear = persianYearInText || currentPersian.year;
+    if (!persianYearInText && (persianMonth < currentPersian.month || (persianMonth === currentPersian.month && persianDay < currentPersian.day))) {
+      targetYear++;
+    }
+    date = persianToGregorian(targetYear, persianMonth, persianDay) || "";
+    if (!date) return { handled: true, error: "تاریخ شمسی را متوجه نشدم؛ مثلاً «۱۱ آذر ساعت ۳ یادم بنداز برم بانک»." };
+  } else if (relative) {
+    datePhrase = relative[0];
+    explicitDate = true;
+    date = relative[0] === "امروز" ? todayISO() : addTehranDays(todayISO(), relative[0].startsWith("پس") ? 2 : 1);
+  } else {
+    const isoMatch = text.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);
+    if (isoMatch) {
+      datePhrase = isoMatch[0];
+      explicitDate = true;
+      date = `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}-${isoMatch[3].padStart(2, "0")}`;
+    } else {
+      if (weekday !== null) {
+        explicitDate = true;
+        const today=todayISO(), current=tehranWeekday(today);
+        const qualifier=dayMatch?.[2] || "";
+        let delta=(weekday-current+7)%7;
+        if(qualifier.startsWith("هفته"))delta=7-current+weekday;
+        else if(qualifier==="این هفته")delta=weekday-current;
+        else if(delta===0 && (qualifier || hour*60+minute<=tehranMinutesNow()))delta=7;
+        date=addTehranDays(today,delta);
+      } else {
+        const days = text.match(/(\d{1,2})\s*روز\s*(?:دیگه|دیگر|بعد)/);
+        if (days) {
+          datePhrase = days[0];
+          explicitDate = true;
+          date = addTehranDays(todayISO(), Math.min(30, Number(days[1])));
+        }
+      }
+    }
+  }
+
+  const nowDate = todayISO();
+  if (date < nowDate) return { handled: true, error: "این تاریخ گذشته است؛ یک روز آینده را بگو." };
+  if (date === nowDate && hour * 60 + minute <= tehranMinutesNow()) {
+    if (explicitDate) return { handled: true, error: "این ساعت امروز گذشته است؛ ساعت آینده را بگو یا «فردا» را اضافه کن." };
+    date = addTehranDays(nowDate, 1);
+  }
+
+  const quotedLabel = text.match(/(?:برچسب|عنوان)\s*[«"“']([^»"”']{1,100})[»"”']/)?.[1]?.trim();
+  const title = (quotedLabel || text
+    .replace(timeMatch[0], " ")
+    .replace(datePhrase, " ")
+    .replace(/(?:صبح|بامداد|بعد\s*از\s*ظهر|ظهر|عصر|شب)/g, " ")
+    .replace(/(?:یه|یک)?\s*(?:آلارم|زنگ(?=\s+(?:بذار|تنظیم))|هشدار|یادآوری|یادآور)/g, " ")
+    .replace(/(?:برای|با\s*برچسب|عنوان|بذار|بگذار|تنظیم\s*کن|ثبت\s*کن)/g, " ")
+    .replace(/لطفاً?|لطفا/g, " ")
+    .replace(kind === "event" ? /(?:دارم|داریم|برگزار\s*می(?:شود|شه)|ثبت\s*کن|اضافه\s*کن|بذار|بگذار|برنامه\s*ریزی\s*کن)/g : /یادم\s*(?:بنداز|بیار)|یادت\s*نره|یادم\s*نره|یادآوری\s*کن/, " ")
+    .replace(/[،,!.؟?؛:]/g, " ")
+    .replace(/[«»"“”']/g, " ")
+    .replace(/\s+/g, " ").trim());
+  if (!title) return { handled: true, error: kind === "event" ? "عنوان رویداد را هم بنویس؛ مثلاً «فردا ساعت ۵ جلسه با علی دارم»." : "عنوان یادآور را هم بنویس؛ مثلاً «فردا ساعت ۵ عصر یادم بنداز کتابم را ببرم»." };
+  return { handled: true, title, date, time, endTime, rule:series.rule };
+}
+function taskDeadline(text){
+  const hour=24,minute=0;
+  const dayMatch = text.match(/(?<![\p{L}\d])(?:(?:روز\s+)?(یک|یه|دو|سه|چهار|چار|پنج|[1-5])?\s*شنب[هۀ]|(?:روز\s+)?جمعه)(?:\s+(هفته\s+(?:بعد|آینده)|بعدی|آینده|این هفته|بعد))?(?![\p{L}\d])/u);
+  const dayNumbers ={یک:1,یه:1,دو:2,سه:3,چهار:4,چار:4,پنج:5};
+  const weekday=dayMatch ? (dayMatch[0].includes("جمعه") ? 6 : dayNumbers[dayMatch[1]] ?? Number(dayMatch[1]||0)) : null;
+  if(dayMatch)text=text.replace(dayMatch[0]," ").replace(/\s+/g," ").trim();
+
+  const persianMonths = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+  const monthPattern = persianMonths.join("|");
+  const persianDateMatch = text.match(new RegExp("(\\d{1,2})\\s*(" + monthPattern + ")(?:\\s*(\\d{4}))?|(" + monthPattern + ")\\s*(\\d{1,2})(?:\\s*(\\d{4}))?"));
+  const persianDay = persianDateMatch ? Number(persianDateMatch[1] || persianDateMatch[5]) : 0;
+  const persianMonthName = persianDateMatch?.[2] || persianDateMatch?.[4] || "";
+  const persianMonth = persianMonths.indexOf(persianMonthName) + 1;
+  const persianYearInText = Number(persianDateMatch?.[3] || persianDateMatch?.[6] || 0);
+
+  let date = todayISO();
+  let datePhrase = "";
+  let explicitDate = false;
+  const relative = text.match(/پس\s*فردا|فردا|امروز/);
+  if (persianDateMatch) {
+    datePhrase = persianDateMatch[0];
+    explicitDate = true;
+    const currentPersian = persianCalendarParts(todayISO());
+    let targetYear = persianYearInText || currentPersian.year;
+    if (!persianYearInText && (persianMonth < currentPersian.month || (persianMonth === currentPersian.month && persianDay < currentPersian.day))) {
+      targetYear++;
+    }
+    date = persianToGregorian(targetYear, persianMonth, persianDay) || "";
+    if (!date) return { handled: true, error: "تاریخ شمسی را متوجه نشدم؛ مثلاً «۱۱ آذر ساعت ۳ یادم بنداز برم بانک»." };
+  } else if (relative) {
+    datePhrase = relative[0];
+    explicitDate = true;
+    date = relative[0] === "امروز" ? todayISO() : addTehranDays(todayISO(), relative[0].startsWith("پس") ? 2 : 1);
+  } else {
+    const isoMatch = text.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);
+    if (isoMatch) {
+      datePhrase = isoMatch[0];
+      explicitDate = true;
+      date = `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}-${isoMatch[3].padStart(2, "0")}`;
+    } else {
+      if (weekday !== null) {
+        explicitDate = true;
+        const today=todayISO(), current=tehranWeekday(today);
+        const qualifier=dayMatch?.[2] || "";
+        let delta=(weekday-current+7)%7;
+        if(qualifier.startsWith("هفته"))delta=7-current+weekday;
+        else if(qualifier==="این هفته")delta=weekday-current;
+        else if(delta===0 && (qualifier || hour*60+minute<=tehranMinutesNow()))delta=7;
+        date=addTehranDays(today,delta);
+      } else {
+        const days = text.match(/(\d{1,2})\s*روز\s*(?:دیگه|دیگر|بعد)/);
+        if (days) {
+          datePhrase = days[0];
+          explicitDate = true;
+          date = addTehranDays(todayISO(), Math.min(30, Number(days[1])));
+        }
+      }
+    }
+  }
+
+
+  return {date,title:text.replace(datePhrase,' ').replace(/\s+/g,' ').trim()};
+}
+function interpret(raw,choice=''){
+  const source=raw.trim();
+  if(!source)return {error:'متن درخواست را بنویس.'};
+  const clean=source.replace(/^(?:(?:سلام|لطفاً?|برام|می‌خوام|میخوام|می خوام)\s+)+/,'');
+  const note=clean.match(/^(?:یک |یه )?(?:یاد[\s‌]*داشت(?: کن| بذار| جدید)?|ذخیره کن|نوت)[\s:：]+([\s\S]+)$/);
+  const task=clean.match(/^(?:یک |یه )?(?:وظیفه|تسک|کار جدید|کار)(?: اضافه کن| ثبت کن| جدید)?[\s:：]+([\s\S]+)$/);
+  if(choice==='note'||(!choice&&note)){
+    const body=(note?.[1]||source).trim();
+    return {type:'note',title:body.split('\n')[0].slice(0,65),body,date:todayISO()};
+  }
+  let text=normalizeReminderText(clean.normalize('NFKC')).replace(/[\u064B-\u065F\u0670ـ]/g,'').replace(/[.؟!]+$/,'').trim();
+  const timed=/(?:^|\s)(?:ساعت|صبح|عصر|ظهر|شب)(?=\s|\d|$)|\d{1,2}:\d\d|از\s+\S+.*\sتا\s/.test(text);
+  if(choice==='task'||(!choice&&(task||(!timed&&!/یادم|یادآور|جلسه|کلاس|رویداد|قرار|باشگاه/.test(text)&&/(?:^|\s)(?:باید|خرید|پرداخت)\s|(?:انجام بدم|بخرم|بخونم|بپردازم|انجام بدهم)$/.test(text))))){
+    if(timed||readSeries(text).rule)return {error:'برای ساعت یا تکرار، رویداد یا یادآور را انتخاب کن.'};
+    const due=taskDeadline(normalizeReminderText(task?.[1]||clean));
+    if(due.error)return due;
+    const {title,date}=due;
+    if(!title||title.length>100)return {error:'عنوان وظیفه باید بین ۱ و ۱۰۰ نویسه باشد.'};
+    return {type:'task',title,date,priority:'mid'};
+  }
+  let command=text.replace(/ساعتِ?/g,"ساعت").replace(/کلا س|ک لاس|کلا ص|کلاص|کلاسس/g,"کلاس").replace(/یاد\s*آور(?:ی)?\s*کن|یادم\s*(?:بندازید|بندازم|بنداز|بینداز)|به من یادآوری کن/g,"یادم بنداز").replace(/(?<![\d-])(\d{1,2})\s*[-–]\s*(?=\d{1,2}(?:\s|$))/g,"$1 تا ").replace(/یاد آور/g,"یادآور").replace(/یادم بندازم/g,"یادم بنداز").replace(/^یادآور(?:ی)?[\s:]+/,"یادم بنداز ").replace(/^رویداد[\s:]+/,"رویداد ");
+  const reminder=/یادم|یادآور|آلارم|هشدار|یادت نره|زنگ بذار/.test(command);
+  const type=choice||(reminder?'reminder':'event');
+  if(type==='reminder'&&!reminder)command='یادم بنداز '+command;
+  if(type==='event'&&(choice||timed)&&!command.startsWith('رویداد'))command='رویداد '+command;
+  const r=parseNaturalReminder(command,type);
+  if(!r.handled)return {error:'نوع درخواست روشن نیست. یکی از گزینه‌ها را انتخاب کن یا جمله را کامل‌تر بنویس.'};
+  if(r.error)return {error:r.error};
+  const title=r.title.replace(/^رویداد\s*/,'').trim();
+  if(!title||title.length>100)return {error:'یک عنوان بین ۱ و ۱۰۰ نویسه بنویس.'};
+  if(r.rule&&(!Number.isInteger(r.rule.count)||r.rule.count<2||r.rule.count>60))return {error:'تعداد نوبت‌ها باید بین ۲ تا ۶۰ باشد.'};
+  const dates=r.rule?repeatDates(r.date,r.rule.days.length?r.rule.days:[tehranWeekday(r.date)],r.rule.count):[r.date];
+  if(!dates.length||!Number.isFinite(Date.parse(dates[0]+'T'+r.time)))return {error:'تاریخ و ساعت را دوباره بررسی کن.'};
+  return {type,title,date:dates[0],dates,time:r.time,endTime:r.endTime};
+}
+const dialog=document.getElementById('quickEntry'),form=document.getElementById('quickForm'),field=document.getElementById('quickText'),result=document.getElementById('quickResult'),submit=document.getElementById('quickSave');
+const labels={task:'وظیفه',note:'یادداشت',event:'رویداد',reminder:'یادآور'};
+let choice='',owner='',stamp='';
+function preview(){
+  const raw=field.value.trim();
+  let item;
+  try{item=interpret(raw,choice)}catch{item={error:'زمان یا عنوان را واضح‌تر بنویس.'}}
+  if(item.type==='event'){
+    for(const date of item.dates){
+      const hit=slotCheck(data.events,{date,time:item.time,endTime:item.endTime}).conflicts[0];
+      if(hit){item={error:'تداخل در '+fmtDate(date)+' با «'+hit.title+'». زمان دیگری انتخاب کن.'};break}
+    }
+  }
+  stamp=JSON.stringify(item);
+  submit.disabled=!!item.error;
+  result.classList.toggle('invalid',!!raw&&!!item.error);
+  submit.textContent=item.type?'ثبت '+labels[item.type]:'ثبت';
+  if(item.error){
+    result.textContent=!raw?'مثال‌ها\nفردا ساعت ۹ صبح یادم بنداز به علی زنگ بزنم\nوظیفه خرید کتاب\nیادداشت ایده برای پروژه':item.error;
+    return null;
+  }
+  let info=fmtDate(item.date);
+  if(item.time)info+=' · ساعت '+faNumStr(item.time)+(item.endTime?' تا '+faNumStr(item.endTime):'');
+  if(item.dates?.length>1)info+='\n'+faNum(item.dates.length)+' نوبت تا '+fmtDate(item.dates.at(-1));
+  result.innerHTML='<b>'+labels[item.type]+'</b> · '+esc(item.title)+'\n'+esc(info);
+  return item;
+}
+function choose(kind){
+  choice=kind;
+  form.querySelectorAll('[data-kind]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.kind===choice)));
+  preview();
+}
+document.addEventListener('click',event=>{
+  if(!event.target.closest('[data-quick-entry]')||dialog.open)return;
+  owner=window.lifeosUser?.id;
+  field.value='';choose('');dialog.showModal();field.focus();
+});
+document.getElementById('quickTypes').onclick=e=>{const btn=e.target.closest('[data-kind]');if(btn)choose(btn.dataset.kind)};
+field.oninput=preview;
+document.getElementById('quickCancel').onclick=()=>dialog.close();
+dialog.onclose=()=>{field.value='';result.textContent='';stamp='';owner=''};
+form.onsubmit=e=>{
+  e.preventDefault();
+  if(!dialog.open||!owner||owner!==window.lifeosUser?.id){dialog.close();return}
+  const before=stamp,item=preview();
+  if(!item||before!==stamp)return;
+  const {type,title,date,dates,time,endTime}=item,id=Date.now();
+  if(type==='task')data.tasks.unshift({id,title,date,priority:'mid',done:false});
+  else if(type==='note')data.notes.unshift({id,title,body:item.body,date});
+  else{
+    const seriesId=dates.length>1?crypto.randomUUID():null;
+    const rows=dates.map((day,i)=>({id:seriesId?id*100+i:id,title,date:day,time,timezone:quickZone,...(endTime?{endTime}:{}),...(seriesId?{seriesId}:{})}));
+    data[type==='event'?'events':'reminders'].push(...rows);
+  }
+  log(type,labels[type]+' جدید: '+title);
+  save();dialog.close();render();toast((dates?.length>1?faNum(dates.length)+' نوبت':labels[type])+' ثبت شد');
+};
+})();
 /* ---------- modal ---------- */
 function repeatDates(first,days,count){
   const dates=[];
