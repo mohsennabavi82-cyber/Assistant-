@@ -794,6 +794,10 @@ const ICON={
   note:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   chart:'<path d="M5 20v-8M12 20V5M19 20v-12"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  profile:'<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>',
+  telegram:'<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 1a11 11 0 1 1 0 22 11 11 0 1 1 0-22ZM5 11.6l12.3-4.9q1-.3.8 1l-1.8 9.2q-.2 1.1-1.3.5l-4.2-3.1q-.7-.5 0-1.1l4.3-4q.4-.5-.3-.1l-6.1 3.8q-.6.3-1.3.1L5 12.3q-.9-.3 0-.7Z"/>',
+  update:'<path d="M20 9a8.4 8.4 0 0 0-14-3L3 9m0-5v5h5M4 15a8.4 8.4 0 0 0 14 3l3-3m0 5v-5h-5"/>',
+  shield:'<path d="M12 2 3.5 5.5V11q0 7 8.5 11 8.5-4 8.5-11V5.5Z"/><path d="m8.5 12 2.4 2.4 4.8-5"/>',
   bell:'<path d="M6 17V11a6 6 0 1112 0v6l2 2H4z"/><path d="M10 21h4"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
@@ -842,7 +846,8 @@ window.addEventListener('message',e=>{
 function phoneCard(){
   if(!alertPort)return '';
   const enabled=alertStatus.startsWith('on '),exact=alertStatus.endsWith(' exact');
-  return '<section class="card"><h3>به‌روزرسانی LIFEOS+</h3><button type="button" class="btn btn-ghost" data-check-update>بررسی نسخهٔ جدید</button></section><section class="card"><h3>اعلان گوشی</h3><p class="note-small">'+(enabled?'اعلان فعال است.':'اجازهٔ اعلان را در تنظیمات گوشی فعال کن.')+' '+(exact?'':'بدون دسترسی به زنگ‌ها و یادآورها ممکن است اعلان دیر برسد.')+' زمان‌ها بر اساس ساعت گوشی هستند. بعد از تغییر برنامه در تلگرام، داشبورد را دوباره باز کن.</p><button class="btn btn-primary" data-phone="test">'+(enabled?'آزمایش اعلان':'فعال کردن اعلان')+'</button> '+(exact?'':'<button class="btn btn-ghost" data-phone="exact">تنظیم زمان دقیق</button>')+'</section>';
+  const update='<section class="card"><div class="card-head"><h3>'+ic('update',18)+'به‌روزرسانی LIFEOS+</h3></div><button type="button" class="btn btn-ghost" data-check-update>بررسی نسخهٔ جدید</button></section>';
+  return '<section class="card"><div class="card-head"><h3>'+ic('bell',18)+'اعلان گوشی</h3></div><p class="note-small">'+(enabled?'اعلان فعال است.':'اجازهٔ اعلان را در تنظیمات گوشی فعال کن.')+' '+(exact?'':'بدون دسترسی به زنگ‌ها و یادآورها ممکن است اعلان دیر برسد.')+' زمان‌ها بر اساس ساعت گوشی هستند. بعد از تغییر برنامه در تلگرام، داشبورد را دوباره باز کن.</p><button class="btn btn-primary" data-phone="test">'+(enabled?'آزمایش اعلان':'فعال کردن اعلان')+'</button> '+(exact?'':'<button class="btn btn-ghost" data-phone="exact">تنظیم زمان دقیق</button>')+'</section>'+update;
 }
 document.addEventListener('click',e=>{const btn=e.target.closest('[data-phone]');if(btn&&e.isTrusted)alertPort?.postMessage(btn.dataset.phone)});
 ['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});
@@ -1468,11 +1473,12 @@ function aboutPage(){
 function settingsPage(){
   const email=window.lifeosUser?.email||'';
   return head('تنظیمات','مدیریت حساب، اتصال تلگرام و اعلان‌ها')+
-  `<div class="settings-layout">${phoneCard()}<section class="card deco"><div class="card-head"><h3>${ic('settings',18)}پروفایل</h3></div><form id="settingsForm" class="form-grid"><label>نام نمایشی<input class="field" id="settingsName" maxlength="60" required value="${esc(USER)}" placeholder="نامی که در برنامه دیده می‌شود"></label><label>ایمیل حساب<input class="field" value="${esc(email)}" readonly></label><div class="form-actions"><button class="btn btn-primary">ذخیره تغییرات</button></div></form><p class="note-small" id="settingsStatus" aria-live="polite"></p></section>
-  <section class="card"><div class="card-head"><h3>${ic('link',18)}اتصال ربات تلگرام</h3></div><p class="note-small">حساب LIFEOS را امن و موقت به چت تلگرام خود پیوند بده تا ربات بتواند کارها و یادآورها را با همین حساب همگام کند.</p><button class="btn btn-primary" type="button" onclick="window.connectLifeosTelegram?.()">اتصال به @MassistantNbot</button><div id="telegramStatus" style="margin-top:12px"></div></section>
+  `<div class="settings-layout"><section class="card deco"><div class="card-head"><h3>${ic('profile',18)}پروفایل</h3></div><form id="settingsForm" class="form-grid"><label>نام نمایشی<input class="field" id="settingsName" maxlength="60" required value="${esc(USER)}" placeholder="نامی که در برنامه دیده می‌شود"></label><label>ایمیل حساب<input class="field" value="${esc(email)}" readonly></label><div class="form-actions"><button class="btn btn-primary">ذخیره تغییرات</button></div></form><p class="note-small" id="settingsStatus" aria-live="polite"></p></section>
+  <section class="card"><div class="card-head"><h3>${ic('telegram',18)}اتصال ربات تلگرام</h3></div><p class="note-small">حساب LIFEOS را امن و موقت به چت تلگرام خود پیوند بده تا ربات بتواند کارها و یادآورها را با همین حساب همگام کند.</p><button class="btn btn-primary" type="button" onclick="window.connectLifeosTelegram?.()">اتصال به @MassistantNbot</button><div id="telegramStatus" style="margin-top:12px"></div></section>
+  ${phoneCard()}
 
 
-    <section class="card" style="grid-column:1/-1"><div class="card-head"><h3>${ic('link',18)}حساب و دسترسی</h3></div><p class="note-small">اطلاعات هر حساب جداگانه نگهداری می‌شود. خروج از حساب، داده‌های ذخیره‌شده را حذف نمی‌کند.</p><button class="btn btn-ghost" type="button" data-change-password>تغییر گذرواژه</button> <button class="btn btn-ghost" type="button" data-logout>خروج از حساب</button></section></div>`;
+    <section class="card" style="grid-column:1/-1"><div class="card-head"><h3>${ic('shield',18)}حساب و دسترسی</h3></div><p class="note-small">اطلاعات هر حساب جداگانه نگهداری می‌شود. خروج از حساب، داده‌های ذخیره‌شده را حذف نمی‌کند.</p><button class="btn btn-ghost" type="button" data-change-password>تغییر گذرواژه</button> <button class="btn btn-ghost" type="button" data-logout>خروج از حساب</button></section></div>`;
 }function render(anim){
   syncAlerts();
   document.querySelectorAll('.page').forEach(p=>{const on=p.id===current;p.classList.toggle('active',on);if(!on)p.innerHTML=''});
