@@ -59,6 +59,41 @@ button{cursor:pointer;background:none;border:0}
 
 /* ---------- sidebar ---------- */
 .sidebar{position:sticky;top:16px;margin:16px 16px 16px 8px;height:calc(100vh - 32px);display:flex;flex-direction:column;padding:22px 16px 16px}
+.brand,.mini-brand{color:inherit;cursor:pointer;min-height:44px}
+.brand:focus-visible,.mini-brand:focus-visible,#about :focus-visible{outline:2px solid #61dbff;outline-offset:3px}
+#about{max-width:820px;margin-inline:auto;overflow-wrap:anywhere}
+#about .ab-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#about .ab-top h1{font-size:19px}
+#about .ab-hero{text-align:center;padding:30px 12px 24px;background:radial-gradient(ellipse at 34% 0%,#15538a66,transparent 58%),radial-gradient(ellipse at 73% 10%,#572c9866,transparent 55%),#101835;border:1px solid #858cff44;border-radius:22px;margin-bottom:18px}
+.ab-hero svg{display:block;margin:auto;filter:drop-shadow(0 0 9px #579bff99);animation:abGlow 4s ease-in-out infinite}
+@keyframes abGlow{50%{filter:drop-shadow(0 0 16px #805cffcc);transform:scale(1.035)}}
+.ab-hero h2{font-size:24px;letter-spacing:1px;margin:9px auto 2px}
+.ab-hero p,#about footer{color:var(--muted);font-size:13px}
+.ab-hero small{display:inline-block;margin-top:12px;padding:3px 13px;background:#67d3ff12;color:#94eaff;border-radius:20px}
+#about details{background:linear-gradient(115deg,#24295488,#161f4288);border:1px solid #aebeff24;margin:9px 0;border-radius:16px}
+#about details[open]{border-color:#9481ff77}
+#about summary{list-style:none;display:flex;align-items:center;gap:12px;cursor:pointer;font-size:14px;font-weight:650;padding:14px}
+#about summary::-webkit-details-marker{display:none}
+#about summary>.ic:first-child{color:#69ddff}
+#about summary>.ic:last-child{margin-inline-start:auto;transition:transform .2s}
+#about details[open] summary>.ic:last-child{transform:rotate(-90deg)}
+#about summary i{font:700 10px sans-serif;letter-spacing:1px;background:#644bcd77;color:#d9d4ff;border-radius:6px;padding:4px 7px}
+.ab-body{font-size:14px;line-height:2;color:#d3d9fa;padding:0 18px 17px}
+.ab-body p{margin:8px 0}
+.ab-body h4{color:#fff;font-size:14px;margin:15px 0 4px}
+.ab-body ul{padding-inline-start:20px}
+.ab-body .btn{display:inline-flex;text-decoration:none;margin:6px 0 2px 6px;max-width:100%;white-space:normal}
+.ab-body .ab-sample{display:flex;width:100%;align-items:center;gap:12px;justify-content:space-between;text-align:right;font:inherit;color:#ecefff;background:#35438866;border-radius:14px 14px 4px 14px;margin:7px 0;padding:9px 13px}
+.ab-sample small{color:#80e7ff;flex:none}
+#about footer{text-align:center;padding:28px 0;line-height:2}
+#about footer strong{color:#e2e5ff}
+@media(prefers-reduced-motion:reduce){.ab-hero svg{animation:none}#about summary>.ic:last-child{transition:none}}
+@supports (interpolate-size:allow-keywords){
+ @media(prefers-reduced-motion:no-preference){
+ #about details{interpolate-size:allow-keywords}
+ #about details::details-content{block-size:0;overflow:hidden;transition:block-size .23s,content-visibility .23s allow-discrete}
+ #about details[open]::details-content{block-size:auto}
+ }}
 .brand{text-align:center;padding:4px 0 22px}
 .brand svg{margin:0 auto 4px;display:block}
 .brand strong{display:block;font-size:24px;font-weight:800;letter-spacing:1px;line-height:1.3}
@@ -414,10 +449,10 @@ button{cursor:pointer;background:none;border:0}
 
 <div class="app" style="visibility:hidden">
   <aside class="sidebar card">
-    <div class="brand">
+    <button type="button" data-view="about" aria-label="درباره LIFEOS" title="درباره LIFEOS" class="brand">
       <svg width="60" height="30" viewBox="0 0 56 28" fill="none" stroke="url(#logoGrad)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14c0-5 3.5-8 7-8 7 0 7 16 14 16 3.5 0 7-3 7-8s-3.5-8-7-8c-7 0-7 16-14 16-3.5 0-7-3-7-8z"/></svg>
       <strong>LIFEOS</strong><small>Your Personal AI Assistant</small>
-    </div>
+    </button>
     <nav class="nav" id="sideNav"></nav>
     <div class="side-foot">
       <div class="profile"><div class="avatar" id="avatar">m</div><div><b id="uname">mohsen</b><small>آنلاین</small></div></div>
@@ -428,7 +463,7 @@ button{cursor:pointer;background:none;border:0}
 
   <main class="main">
     <header class="topbar">
-      <div class="mini-brand"><svg width="34" height="17" viewBox="0 0 56 28" fill="none" stroke="url(#logoGrad)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14c0-5 3.5-8 7-8 7 0 7 16 14 16 3.5 0 7-3 7-8s-3.5-8-7-8c-7 0-7 16-14 16-3.5 0-7-3-7-8z"/></svg>LIFEOS</div>
+      <button type="button" data-view="about" aria-label="درباره LIFEOS" title="درباره LIFEOS" class="mini-brand"><svg width="34" height="17" viewBox="0 0 56 28" fill="none" stroke="url(#logoGrad)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14c0-5 3.5-8 7-8 7 0 7 16 14 16 3.5 0 7-3 7-8s-3.5-8-7-8c-7 0-7 16-14 16-3.5 0-7-3-7-8z"/></svg>LIFEOS</button>
       <button class="icon-btn" id="bell" aria-label="اعلان‌ها"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 1112 0v6l2 2H4z"/><path d="M10 21h4"/></svg><span class="dot" id="bellDot" hidden></span></button>
       <div class="datebox"><b id="dateTxt"></b><small id="clock"></small></div>
       <label class="searchpill"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="globalSearch" type="search" placeholder="جستجو در کارها و یادداشت‌ها…" autocomplete="off"></label>
@@ -441,6 +476,7 @@ button{cursor:pointer;background:none;border:0}
     <section id="analytics" class="page"></section>
     <section id="research" class="page"></section>
     <section id="settings" class="page"></section>
+    <section id="about" class="page"></section>
   </main>
 </div>
 
@@ -822,24 +858,112 @@ function researchPage(){
   return head('دستیار هوشمند','پرسش‌ها و پاسخ‌های هوشمند')+
   `<div class="card deco"><form id="researchForm" class="form-grid"><label>سؤال تحقیق<textarea id="researchQuestion" rows="4" maxlength="300" placeholder="مثلاً: تازه‌ترین روش‌های مدیریت زمان چیست؟"></textarea></label><p class="note-small">برای هر درخواست حداکثر یک جست‌وجوی وب انجام می‌شود. هزینهٔ Exa در OpenRouter حدود ۰٫۰۰۷ دلار برای هر جست‌وجوی انجام‌شده است و از اعتبار OpenRouter کم می‌شود.</p><div class="form-actions"><button class="btn btn-primary">${ic('search',16)}جست‌وجو و پاسخ</button></div></form><div id="researchResult"></div></div>`;
 }
+let aboutFrom='dashboard';
+const plusDownload='https://mohsennabavi82-cyber.github.io/Assistant-/downloads/LIFEOS-Plus.apk';
+async function copyAbout(value){
+  try{await navigator.clipboard.writeText(value);toast('کپی شد')}
+  catch{const box=document.createElement('textarea');box.value=value;box.style.cssText='position:fixed;top:10%;left:10%;width:80%;z-index:500';document.body.append(box);box.select();
+  if(document.execCommand('copy')){box.remove();toast('کپی شد')}else{box.onblur=()=>box.remove();toast('متن را انتخاب و کپی کن')}}
+}
+function aboutPage(){
+ const tag=new URLSearchParams(location.search).get('appVersion');
+ const installed={'20261130-settings-order':'۱.۰.۰','alerts-4':'۱.۱.۲'}[tag];
+ const section=(icon,title,body,fresh=false)=>'<details><summary>'+ic(icon,20)+title+(fresh?'<i>NEW</i>':'')+ic('chevL',16)+'</summary><div class="ab-body">'+body+'</div></details>';
+ const example=t=>'<button class="ab-sample" data-example><span>'+esc(t)+'</span><small>کپی</small></button>';
+ const support=(label,msg)=>'<a class="btn btn-ghost" href="https://t.me/mohsen_n_b_v?text='+encodeURIComponent(msg)+'">'+label+'</a>';
+ return `<div class="ab-top"><h1 tabindex="-1">درباره LIFEOS</h1><button class="btn btn-ghost" data-view="${aboutFrom}">بازگشت</button></div>
+ <div class="ab-hero"><svg width="96" height="52" viewBox="0 0 96 52" aria-hidden="true"><path d="M48 26C35 10 29 6 22 6a20 20 0 1 0 0 40C39 46 56 6 74 6a20 20 0 1 1 0 40C64 46 57 37 48 26Z" transform="translate(4 2) scale(.92)" stroke="url(#logoGrad)" fill="none" stroke-width="8"/></svg>
+ <h2 dir="ltr">LIFEOS+</h2><p dir="ltr">Your Personal AI Assistant</p>
+ <small>${installed?'نسخهٔ نصب‌شده '+installed:tag==='alerts-2'?'نسخهٔ اندروید ۱.۱':'نسخهٔ وب'}</small></div>`+
+ section('spark','آشنایی با LIFEOS',`
+ <p>همهٔ ما در طول روز با کارهای مختلف، قرارها، ایده‌ها و مسئولیت‌های زیادی روبه‌رو هستیم. گاهی آن‌قدر ذهنمان درگیر به خاطر سپردن آن‌ها می‌شود که فرصت تمرکز روی کارهای مهم‌تر را از دست می‌دهیم.</p>
+ <p>LIFEOS با هدف ساده‌تر کردن مدیریت زندگی روزمره طراحی شده است. اینجا می‌توانی کارهایت را مدیریت کنی، برای روزهایت برنامه بریزی، ایده‌هایت را ثبت کنی و از هوش مصنوعی برای تصمیم‌گیری و برنامه‌ریزی بهتر کمک بگیری.</p>
+ <p>از طریق اپلیکیشن و ربات تلگرام می‌توانی در هر لحظه برنامه‌هایت را مدیریت کنی.</p>`)+
+ section('home','امکانات اپلیکیشن',`
+ <h4>داشبورد شخصی</h4>در یک نگاه از وضعیت روزت باخبر شو. کارهای امروز، برنامه‌های پیش رو، یادآورها و میزان پیشرفت فعالیت‌هایت را ببین.
+ <h4>مدیریت وظایف</h4>کارهایت را ثبت کن، برایشان تاریخ و اولویت تعیین کن و پس از انجام، آن‌ها را به‌عنوان تکمیل‌شده علامت بزن. با اولویت‌بندی می‌توانی روی کارهای مهم‌تر تمرکز کنی.
+ <h4>تقویم هوشمند</h4>برنامه‌هایت را در تقویم شمسی مشاهده و مدیریت کن. با انتخاب روز، برنامهٔ ساعتی را ببین. برای رویدادها ساعت شروع و پایان تعیین کن، تداخل زمانی را بررسی کن و در صورت نیاز رویدادها را ویرایش یا حذف کن.
+ <h4>یادآورها</h4>برای قرارها، تماس‌ها، مصرف دارو، پرداخت‌ها و هر چیزی که نباید فراموش کنی، تاریخ و ساعت مشخص کن تا در زمان تعیین‌شده به تو اطلاع داده شود.
+ <h4>برنامه‌های تکرارشونده</h4>رویدادها و یادآورهایت را به‌صورت روزانه، هفتگی یا در روزهای دلخواه هفته تنظیم کن و تعداد نوبت‌ها را مشخص کن.
+ <h4>حافظهٔ شخصی</h4>ایده‌ها، نکات مهم و افکارت را ثبت کن. یادداشت‌هایت را می‌توانی جست‌وجو، ویرایش یا حذف کنی.
+ <h4>گزارش عملکرد</h4>با مشاهدهٔ آمار فعالیت‌ها و کارهای انجام‌شده، روند پیشرفت خودت را بررسی کن.
+ <h4>برنامه‌ریز هوشمند روز</h4>در بخش گزارش‌ها با کمک هوش مصنوعی و براساس اطلاعات ثبت‌شده، برای روزت یک برنامهٔ پیشنهادی دریافت کن.
+ <h4>تحقیق وب</h4>سؤالاتت را مطرح کن و با کمک هوش مصنوعی و جست‌وجوی وب، اطلاعات موردنیازت را پیدا کن.`)+
+ section('link','دستیار تلگرام',`
+ <p>با اتصال حساب LIFEOS به تلگرام، بسیاری از کارهایت را بدون باز کردن اپلیکیشن مدیریت کن. کافی است برای دستیار شخصی‌ات پیام متنی یا صوتی بفرستی.</p>
+ <h4>نحوهٔ اتصال</h4>وارد تنظیمات برنامه شو، «اتصال ربات تلگرام» را انتخاب کن، لینک اختصاصی را باز کن و در تلگرام دکمهٔ Start را بزن.
+ <p><button class="btn btn-primary" data-view="settings">رفتن به تنظیمات</button></p>
+ <h4>امکانات ربات</h4><ul><li>ثبت و مدیریت وظایف، یادآورها، رویدادها و بازه‌های زمانی</li><li>ذخیرهٔ یادداشت‌ها و مشاهدهٔ برنامهٔ روز</li><li>گزارش عملکرد و دریافت پیام رویدادها و یادآورها</li><li>گفت‌وگو با هوش مصنوعی و تحقیق وب</li><li>ورود به داشبورد شخصی</li></ul>
+ <h4>گزارش صبحگاهی و شبانه</h4>هر روز ساعت <b>۸ صبح</b> برنامهٔ روز و ساعت <b>۹ شب</b> خلاصهٔ کارهای انجام‌شده را به وقت تهران دریافت کن.
+ <p><a class="btn btn-ghost" href="https://t.me/MassistantNbot">باز کردن ربات تلگرام</a></p>`)+
+ section('bolt','فرمان‌های صوتی و متنی',`
+ <p>مثل زمانی که با یک دوست صحبت می‌کنی، خواسته‌ات را بنویس یا یک پیام صوتی بفرست. دستیار تلاش می‌کند موضوع، تاریخ، ساعت و نوع درخواستت را تشخیص دهد و آن را ثبت کند.</p>
+ <h4>ثبت رویداد</h4>${example('فردا از ساعت ۳ تا ۵ عصر کلاس دارم.')}${example('سه‌شنبه ساعت شیش صبح باشگاه دارم.')}${example('پنجشنبه ساعت چار و نیم عصر جلسه دارم.')}
+ <h4>ثبت یادآور</h4>${example('فردا ساعت ۹ صبح یادم بنداز به علی زنگ بزنم.')}${example('۱۱ آذر ساعت ۳ عصر یادم بنداز برم بانک.')}${example('امروز یه ربع به هفت عصر یادم بنداز خرید کنم.')}
+ <h4>ثبت برنامهٔ تکرارشونده</h4>${example('هر شنبه و دوشنبه ساعت ۵ عصر کلاس دارم برای ۱۰ نوبت.')}${example('هر روز ساعت ۸ صبح یادم بنداز آب بخورم.')}
+ <h4>ثبت وظیفه</h4>${example('وظیفه خرید کتاب')}${example('وظیفه آماده کردن ارائه دانشگاه')}
+ <h4>ثبت یادداشت</h4>${example('یادداشت ایده ساخت یک اپلیکیشن جدید')}${example('یادداشت کتاب‌هایی که باید مطالعه کنم')}
+ <h4>نکاتی برای تشخیص بهتر</h4><ul><li>تاریخ و ساعت را واضح بگو و صبح یا عصر را مشخص کن. ساعت‌های تکی ۱ تا ۶ بدون مشخص کردن بازهٔ روز، عصر در نظر گرفته می‌شوند.</li><li>اگر سال را در تاریخ شمسی مشخص نکنی، نزدیک‌ترین تاریخ آینده انتخاب می‌شود.</li><li>تعداد نوبت‌ها می‌تواند بین ۲ تا ۶۰ باشد. پیش‌فرض تلگرام ۸ نوبت است.</li><li>پیام صوتی حداکثر ۶۰ ثانیه و کمتر از ۴ مگابایت باشد.</li></ul>
+ <p>پس از ثبت، پیام تأیید ربات را بررسی کن تا از صحت اطلاعات مطمئن شوی.</p>`)+
+ section('spark','هوش مصنوعی',`
+ <p>LIFEOS از هوش مصنوعی برای کمک به مدیریت بهتر زمان، برنامه‌ریزی و یافتن اطلاعات استفاده می‌کند.</p>
+ <h4>پیشنهاد هوشمند</h4>براساس فعالیت‌ها و اطلاعاتی که ثبت کرده‌ای، پیشنهادهایی برای مدیریت بهتر روزت دریافت کن.
+ <h4>برنامه‌ریزی هوشمند</h4>با توجه به وظایف و برنامه‌هایت، یک برنامهٔ پیشنهادی برای استفادهٔ بهتر از زمان دریافت کن.
+ <h4>دستیار گفت‌وگو</h4>سؤالاتت را مطرح کن، برای ایده‌هایت مشورت بگیر و برای انجام کارهای روزمره کمک بگیر.
+ <h4>جست‌وجوی زندهٔ وب</h4>از بخش تحقیق اپلیکیشن یا ربات تلگرام برای جست‌وجوی اطلاعات به‌روز استفاده کن.
+ <h4>محدودیت استفاده</h4>سهمیهٔ هر حساب حداکثر ۵ درخواست در دقیقه و ۳۰ درخواست در روز است. این سهمیه میان اپلیکیشن و ربات تلگرام مشترک است.
+ <p>پاسخ‌های هوش مصنوعی ممکن است اشتباه باشند. برای تصمیم‌های مهم، اطلاعات را از منابع معتبر بررسی کن.</p>`)+
+ section('bell','اعلان‌ها و یادآوری‌ها',`
+ <h4>اعلان گوشی</h4>در نسخهٔ اندروید با فعال کردن اعلان‌ها می‌توانی هنگام رسیدن زمان رویدادها و یادآورها، حتی زمانی که برنامه بسته است، اعلان دریافت کنی.
+ <ul><li>اجازهٔ ارسال اعلان و دسترسی زنگ‌ها و یادآورهای دقیق را فعال کن.</li><li>محدودیت فعالیت پس‌زمینه را در صورت نیاز بررسی کن.</li><li>ساعت و منطقهٔ زمانی گوشی را به‌درستی تنظیم کن.</li></ul>
+ <p>از بخش تنظیمات می‌توانی ارسال اعلان را آزمایش کنی.</p>
+ <h4>اعلان تلگرام</h4>پس از اتصال حساب تلگرام، پیام رویدادها و یادآورهای زمان‌دار از طریق ربات نیز برایت ارسال می‌شود. برای دریافت این پیام‌ها به اینترنت نیاز داری.
+ <p>اگر در تلگرام برنامه‌ای را ثبت، ویرایش یا حذف کردی، برای به‌روزرسانی اعلان‌های محلی گوشی، اپلیکیشن را دوباره باز کن.</p>`)+
+ section('check','حریم خصوصی و اطلاعات',`
+ <h4>ذخیره‌سازی اطلاعات</h4>وظایف، یادداشت‌ها، رویدادها و یادآورهای هر حساب در فضای ابری Supabase ذخیره می‌شوند. برای افزایش سرعت، بخشی از اطلاعات همگام‌شده روی دستگاهت نیز نگهداری می‌شود.
+ <h4>دسترسی به اطلاعات</h4>با ورود به همان حساب کاربری از دستگاه‌های دیگر به اطلاعات ذخیره‌شده‌ات دسترسی داری. خروج از حساب یا حذف اپلیکیشن، اطلاعات ذخیره‌شده در فضای ابری را حذف نمی‌کند.
+ <h4>پردازش اطلاعات</h4>برای ارائهٔ بعضی قابلیت‌ها، اطلاعات موردنیاز آن قابلیت توسط سرویس‌های مرتبط پردازش می‌شود.
+ <ul><li>Supabase برای ذخیره‌سازی و مدیریت حساب</li><li>Telegram برای ارتباط با ربات و ارسال پیام‌ها</li><li>OpenRouter برای پردازش درخواست‌های هوش مصنوعی</li><li>Groq برای تبدیل پیام صوتی به متن</li></ul>
+ <h4>توصیه‌های امنیتی</h4><ul><li>رمز عبور و لینک اختصاصی اتصال تلگرام را با کسی به اشتراک نگذار.</li><li>اطلاعات بانکی، رمزها و اطلاعات بسیار حساس را به دستیار هوشمند نده.</li><li>در دستگاه‌های مشترک از حساب خود خارج شو.</li></ul>`)+
+ section('clock','تازه‌های LIFEOS',`
+ <h4>۱.۱.۲ · به‌روزرسانی هوشمند</h4>اطلاع‌رسانی نسخهٔ جدید داخل اپلیکیشن، دانلود مستقیم، بررسی دستی از تنظیمات و امکان به تعویق انداختن پیام آپدیت.
+ <h4>۱.۱.۱ · هویت بصری جدید</h4>بازطراحی آیکون، افزایش وضوح لوگو و بهینه‌سازی نمایش در اندروید.
+ <h4>۱.۱.۰ · اعلان‌های هوشمند</h4>زمان‌بندی اعلان رویدادها و یادآورها، دریافت اعلان هنگام بسته بودن برنامه و امکان آزمایش اعلان از تنظیمات.
+ <h4>۱.۰.۰ · آغاز LIFEOS</h4>داشبورد شخصی، مدیریت وظایف، تقویم شمسی، یادداشت‌ها، اتصال به تلگرام و دستیار هوشمند.
+ <p>${/Android/i.test(navigator.userAgent)&&/^(alerts-\d+|20261130-settings-order)$/.test(tag)?'<button class="btn btn-primary" data-check-update>بررسی به‌روزرسانی</button>':'<a class="btn btn-primary" href="'+plusDownload+'">دانلود نسخهٔ اندروید</a>'}</p>`,true)+
+ section('alert','سؤالات متداول',`
+ <h4>آیا استفاده از LIFEOS رایگان است؟</h4>در حال حاضر امکانات برنامه به‌صورت رایگان ارائه می‌شوند. برخی قابلیت‌های هوش مصنوعی محدودیت مصرف دارند.
+ <h4>آیا به اینترنت نیاز دارم؟</h4>برای ورود، همگام‌سازی، هوش مصنوعی و ارتباط با سرور به اینترنت نیاز داری. اعلان‌هایی که قبلاً روی گوشی زمان‌بندی شده‌اند می‌توانند بدون اینترنت نیز اجرا شوند.
+ <h4>اگر گوشی‌ام را عوض کنم اطلاعاتم از بین می‌رود؟</h4>خیر. با ورود به همان حساب به اطلاعات ذخیره‌شده در فضای ابری دسترسی پیدا می‌کنی.
+ <h4>آیا اتصال تلگرام ضروری است؟</h4>خیر. بدون اتصال تلگرام هم می‌توانی از اپلیکیشن استفاده کنی. اتصال تلگرام امکاناتی مانند فرمان صوتی و دریافت پیام‌های روزانه را در اختیارت قرار می‌دهد.
+ <h4>چرا اعلان دریافت نمی‌کنم؟</h4>مجوز اعلان‌ها، دسترسی زمان‌بندی دقیق، تنظیمات باتری و ساعت گوشی را بررسی کن. سپس از بخش تنظیمات، اعلان آزمایشی ارسال کن.
+ <h4>چرا اطلاعات ثبت‌شده در تلگرام را در برنامه نمی‌بینم؟</h4>اتصال اینترنت و حساب تلگرامت را بررسی کن و برنامه را دوباره باز کن تا آخرین اطلاعات دریافت شوند.
+ <h4>آیا برای هر به‌روزرسانی باید برنامه را دوباره نصب کنم؟</h4>بیشتر تغییرات به‌صورت آنلاین و خودکار اعمال می‌شوند. در صورت نیاز به نصب نسخهٔ جدید، داخل برنامه به تو اطلاع داده خواهد شد.
+ <h4>چرا هوش مصنوعی پاسخ نمی‌دهد؟</h4>ممکن است سهمیهٔ روزانه‌ات تمام شده باشد یا سرویس موقتاً در دسترس نباشد. کمی بعد دوباره تلاش کن.
+ <h4>آیا امکان ویرایش و حذف اطلاعات وجود دارد؟</h4>بله. می‌توانی وظایف، رویدادها، یادآورها و یادداشت‌هایت را مدیریت کنی.`)+
+ section('link','پشتیبانی و ارتباط با ما',`
+ <p>نظرات، پیشنهادها و تجربه‌های تو به ما کمک می‌کنند تا LIFEOS را به دستیار بهتری برای زندگی روزمره تبدیل کنیم.</p>
+ <p>اگر با مشکلی مواجه شدی، ایده‌ای برای قابلیت جدید داری یا پیشنهادی برای بهبود برنامه به ذهنت رسید، خوشحال می‌شویم آن را با ما در میان بگذاری.</p>
+ ${support('ارتباط با پشتیبانی','سلام، برای استفاده از LIFEOS به راهنمایی نیاز دارم. ')}
+ ${support('گزارش مشکل','سلام، در LIFEOS با این مشکل روبه‌رو شدم. ')}
+ ${support('پیشنهاد قابلیت جدید','سلام، پیشنهادم برای LIFEOS اینه که ')}`)+
+ section('plus','معرفی به دوستان',`<p>اگر LIFEOS به مدیریت بهتر روزهایت کمک کرده، آن را با دوستانت به اشتراک بگذار. شاید همین معرفی کوچک، شروع یک زندگی منظم‌تر برای یک نفر دیگر باشد.</p>
+ <button class="btn btn-primary" data-share-plus>اشتراک‌گذاری LIFEOS</button><button class="btn btn-ghost" data-copy-plus>کپی لینک دانلود</button>`)+
+ '<footer dir="ltr"><strong>LIFEOS+</strong><br>Designed &amp; Developed by <strong>Mohsen Nabavi</strong><br>Made with 💜 in Iran<br>© 2026 LIFEOS</footer>';
+}
 function settingsPage(){
   const email=window.lifeosUser?.email||'';
-  return head('تنظیمات','مدیریت حساب، اتصال ربات و راهنمای استفاده')+
+  return head('تنظیمات','مدیریت حساب، اتصال تلگرام و اعلان‌ها')+
   `<div class="settings-layout">${phoneCard()}<section class="card deco"><div class="card-head"><h3>${ic('settings',18)}پروفایل</h3></div><form id="settingsForm" class="form-grid"><label>نام نمایشی<input class="field" id="settingsName" maxlength="60" required value="${esc(USER)}" placeholder="نامی که در برنامه دیده می‌شود"></label><label>ایمیل حساب<input class="field" value="${esc(email)}" readonly></label><div class="form-actions"><button class="btn btn-primary">ذخیره تغییرات</button></div></form><p class="note-small" id="settingsStatus" aria-live="polite"></p></section>
   <section class="card"><div class="card-head"><h3>${ic('link',18)}اتصال ربات تلگرام</h3></div><p class="note-small">حساب LIFEOS را امن و موقت به چت تلگرام خود پیوند بده تا ربات بتواند کارها و یادآورها را با همین حساب همگام کند.</p><button class="btn btn-primary" type="button" onclick="window.connectLifeosTelegram?.()">اتصال به @MassistantNbot</button><div id="telegramStatus" style="margin-top:12px"></div></section>
 
-  <section class="card deco" style="grid-column:1/-1"><div class="card-head"><h3>${ic('spark',18)}راهنمای استفاده از LIFEOS</h3></div><div class="form-grid">
-  <p><b>اپلیکیشن:</b> کارها، رویدادها، یادآورها و یادداشت‌هایت را در داشبورد ثبت و مدیریت کن. اطلاعات هر حساب جداگانه در فضای ابری ذخیره می‌شود؛ با خروج از حساب، اطلاعاتت پاک نمی‌شود. تقویم برنامه شمسی است و در بخش گزارش‌ها می‌توانی آمار و برنامه‌ریز روز را ببینی.</p>
-  <p><b>ربات تلگرام:</b> ابتدا از تنظیمات حساب، LIFEOS را به ربات وصل کن تا یادآورها و رویدادهای زمان‌دار برایت پیام شوند. برای ساخت یادآور می‌توانی طبیعی بنویسی: «۱۱ آذر ساعت ۳ یادم بنداز برم بانک». اگر سال را ننویسی، نزدیک‌ترین تاریخ آینده انتخاب می‌شود. ساعت‌های ۱ تا ۶ بدون ذکر «صبح» یا «عصر»، عصر در نظر گرفته می‌شوند؛ مثلاً «۳ صبح» را صریح بنویس.</p>
-  <p>ربات هر روز ساعت <b>۸ صبح</b> برنامهٔ روز و ساعت <b>۹ شب</b> خلاصهٔ کارهای انجام‌شده را به وقت تهران می‌فرستد. فرمان‌ها: <code>/task</code>، <code>/done</code>، <code>/remind</code>، <code>/note</code>، <code>/recall</code>، <code>/cal</code>، <code>/event</code>، <code>/research</code> و <code>/report</code>.</p>
-  <p><b>دستیار و جست‌وجوی وب:</b> دستیار هوشمند از OpenRouter پاسخ می‌گیرد. برای تحقیق وب از صفحهٔ «تحقیق» در اپ یا فرمان <code>/research</code> در تلگرام استفاده کن. هر درخواست حداکثر یک جست‌وجو انجام می‌دهد؛ اگر جست‌وجو اجرا شود، هزینهٔ آن حدود <b>۰٫۰۰۷ دلار</b> از اعتبار OpenRouter کم می‌شود. اطلاعات خصوصی را در پرسش‌هایت وارد نکن.</p>
-  </div></section>
+
     <section class="card" style="grid-column:1/-1"><div class="card-head"><h3>${ic('link',18)}حساب و دسترسی</h3></div><p class="note-small">اطلاعات هر حساب جداگانه نگهداری می‌شود. خروج از حساب، داده‌های ذخیره‌شده را حذف نمی‌کند.</p><button class="btn btn-ghost" type="button" data-logout>خروج از حساب</button></section></div>`;
 }function render(anim){
   syncAlerts();
   document.querySelectorAll('.page').forEach(p=>{const on=p.id===current;p.classList.toggle('active',on);if(!on)p.innerHTML=''});
   const el=document.getElementById(current);
-  el.innerHTML=({dashboard,tasks:tasksPage,calendar:calendarPage,notes:notesPage,analytics:analyticsPage,research:researchPage,settings:settingsPage})[current]();
+  el.innerHTML=({dashboard,tasks:tasksPage,calendar:calendarPage,notes:notesPage,analytics:analyticsPage,research:researchPage,settings:settingsPage,about:aboutPage})[current]();
   el.classList.toggle('anim',!!anim);
   const clockView=el.querySelector('.hour-scroll');
   if(clockView)clockView.scrollTop=Number(clockView.dataset.scroll);
@@ -990,7 +1114,19 @@ document.addEventListener('click',e=>{
   if(el=c('[data-jalali-toggle]')){const wrap=el.closest('.jalali-date-wrap'),picker=wrap.querySelector('[data-jalali-picker]');if(picker.hidden){document.querySelectorAll('.jalali-picker').forEach(p=>p.hidden=true);const iso=wrap.querySelector('input[type="hidden"]').value,[gy,gm,gd]=iso.split('-').map(Number),[jy,jm]=g2j(gy,gm,gd);renderJalaliPicker(picker,jy,jm,iso);picker.hidden=false}else picker.hidden=true;return}
   if(el=c('[data-jalali-step]')){const picker=el.closest('[data-jalali-picker]'),wrap=el.closest('.jalali-date-wrap'),iso=wrap.querySelector('input[type="hidden"]').value;let year=Number(picker.dataset.year),month=Number(picker.dataset.month)+Number(el.dataset.jalaliStep);if(month<1){month=12;year--}if(month>12){month=1;year++}renderJalaliPicker(picker,year,month,iso);return}
   if(el=c('[data-jalali-day]')){const wrap=el.closest('.jalali-date-wrap'),iso=el.dataset.jalaliDay,[gy,gm,gd]=iso.split('-').map(Number),[jy,jm,jd]=g2j(gy,gm,gd);wrap.querySelector('input[type="hidden"]').value=iso;wrap.querySelector('.jalali-date-display').value=`${faNum(jy)}/${faNum(String(jm).padStart(2,'0'))}/${faNum(String(jd).padStart(2,'0'))}`;wrap.querySelector('[data-jalali-picker]').hidden=true;wrap.closest('form')?.checkSlot?.();wrap.closest("form")?.previewSeries?.();return}
-  if(el=c('[data-view]')){setView(el.dataset.view);return}
+  if(el=c('[data-example]')){void copyAbout(el.querySelector('span').textContent);return}
+  if(c('[data-copy-plus]')){void copyAbout(plusDownload);return}
+  if(c('[data-share-plus]')){
+    if(navigator.share)navigator.share({title:'LIFEOS+',text:'دانلود LIFEOS+',url:plusDownload}).catch(err=>{if(err.name!=='AbortError')void copyAbout(plusDownload)});
+    else void copyAbout(plusDownload);
+    return;
+  }
+  if(el=c('[data-view]')){
+    if(el.dataset.view==='about'&&current!=='about')aboutFrom=current;
+    setView(el.dataset.view);
+    if(current==='about')document.querySelector('#about h1').focus({preventScroll:true});
+    return;
+  }
   if(el=c('[data-add]')){modal(el.dataset.add,el.dataset.date);return}
   if(el=c('[data-hour]')){modal('event',selDay,null,slotClock(Number(el.dataset.hour)*60));return}
   if(el=c('[data-edit-event]')){modal('event',null,el.dataset.editEvent);return}
