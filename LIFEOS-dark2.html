@@ -369,7 +369,8 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #lifeDial .period{margin:12px auto;font-size:12px}
 #lifeDial .period button{padding:7px 14px}
 #lifeDial .period [aria-pressed=true]{background:#8582ff38;color:#a6eaff}
-#lifeDial .face{position:relative;width:min(100%,260px);margin:16px auto;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#1e2054,#0e1134);border:1px solid #928aff48;box-shadow:inset 0 0 30px #04062380;touch-action:none;direction:ltr}
+#lifeDial .face{position:relative;width:min(100%,260px);margin:16px auto;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#1e2054,#0e1134);border:1px solid #928aff48;box-shadow:inset 0 0 30px #04062380;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;direction:ltr}
+#lifeDial .face:active,#lifeDial .face:active button{cursor:grabbing}
 #lifeDial .face:before{content:"";position:absolute;inset:6px;border-radius:50%;background:repeating-conic-gradient(#9c98ff80 0deg 1deg,transparent 1deg 6deg);mask:radial-gradient(closest-side,transparent 96%,black 97%);-webkit-mask:radial-gradient(closest-side,transparent 96%,black 97%)}
 #lifeDial .hand{position:absolute;bottom:50%;left:calc(50% - 1.5px);height:37%;width:3px;transform-origin:bottom;background:linear-gradient(#946eff,#5edfff)}
 #lifeDial .hand:after,#lifeDial .hand:before{content:"";position:absolute;width:12px;height:12px;left:50%;transform:translate(-50%,-50%);border-radius:50%;background:#76eaff;box-shadow:0 0 13px #40dfff88}
@@ -1936,13 +1937,42 @@ function openLifeDial(field){
   }
   hours.onclick=()=>{minute=false;paint()};mins.onclick=()=>{minute=true;paint()};
   am.onclick=()=>{h%=12;paint()};pm.onclick=()=>{h=h%12+12;paint()};
-  face.onclick=e=>{
-    if(e.target.closest('button'))return;
-    const r=face.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-    if(Math.hypot(x,y)<r.width*.15)return;
+  let drag=null;
+  function track(e){
+    const d=drag;
+    if(!d||d.id!==e.pointerId)return;
+    const x=e.clientX-d.cx,y=e.clientY-d.cy;
+    if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>6)d.moved=true;
+    if(Math.hypot(x,y)<d.radius*.22)return;
     const turn=Math.atan2(x,-y)/(2*Math.PI)+1;
-    if(minute)m=Math.round(turn*60)%60;else{h=h-h%12+Math.round(turn*12)%12;minute=true}paint()
+    const slot=!d.moved&&d.index>=0?d.index:Math.round(turn*12)%12;
+    if(d.minute)m=!d.moved&&d.index>=0?slot*5:Math.round(turn*60)%60;
+    else h=d.h-d.h%12+slot;
+    d.valid=true;paint()
+  }
+  face.onpointerdown=e=>{
+    if(drag||!e.isPrimary||e.button!==0)return;
+    e.preventDefault();
+    const r=face.getBoundingClientRect();
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:r.left+r.width/2,cy:r.top+r.height/2,radius:r.width/2,
+      index:nums.indexOf(e.target.closest('button')),h,m,minute};
+    face.setPointerCapture(e.pointerId);track(e)
   };
+  face.onpointermove=track;
+  face.onpointerup=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    track(e);
+    const d=drag;drag=null;
+    if(!d.valid)return;
+    if(!d.minute){minute=true;paint()}
+    else if(d.moved)commit(pad(h)+':'+pad(m))
+  };
+  face.onpointercancel=face.onlostpointercapture=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    ({h,m,minute}=drag);drag=null;paint()
+  };
+  // Pointer release already selected the value. Keep keyboard button clicks.
+  face.addEventListener('click',e=>{if(e.detail){e.preventDefault();e.stopPropagation()}},true);
   q('.steps').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{minute=true;m=(m+(i?59:1))%60;paint()});
   function commit(value){
     field.value=value;pop.close();
