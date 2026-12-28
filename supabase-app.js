@@ -11,6 +11,7 @@ let saveTimer;
 const emptyDashboard = () => ({ tasks: [], notes: [], events: [], reminders: [], activity: [] });
 
 window.lifeosSignOut = async () => {
+  await flush(state);
   const { error } = await supabase.auth.signOut();
   if (error) {
     errorBox.textContent = error.message;
@@ -66,25 +67,84 @@ window.askOpenRouter = async (prompt, options = {}) => {
   return { answer: data.answer, sources: Array.isArray(data.sources) ? data.sources : [] };
 };
 
-window.persistLifeosCloud = (dashboardData) => {
-  const user = window.lifeosUser;
-  if (!user) return;
+let state=null, generation=0;
+const fields=Object.keys(emptyDashboard());
+const key=id=>'lifeos-v2:'+id;
+const clone=x=>JSON.parse(JSON.stringify(x));
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function cache(s){
+  if(state!==s)return;
+  try {localStorage.setItem(key(s.id),JSON.stringify({data:s.base,versions:s.versions}));} catch {}
+}
+async function sync(id,known,patch={}){
+  const {data,error}=await supabase.rpc('lifeos_sync',{p_user:id,p_known:known,p_patch:patch});
+  if(error)throw error;
+  return data;
+}
+function saveNotice(s,err){
+  let box=document.getElementById('lifeosSaveNotice');
+  if(!err){box?.remove();return}
+  if(!box){
+    box=document.createElement('button');box.id='lifeosSaveNotice';
+    box.style.cssText='position:fixed;bottom:80px;right:5%;max-width:90%;padding:12px;background:#502641;color:white;z-index:99999;border-radius:12px';
+    document.body.append(box);
+  }
+  box.textContent=err.message?.includes('lifeos_conflict')?
+    'این بخش در دستگاه دیگری تغییر کرده. تغییرات این صفحه ذخیره نشد. قبل از باز کردن دوباره، تغییراتت را کپی کن.':
+    'ذخیره انجام نشد. برای تلاش دوباره بزن.';
+  box.onclick=()=>flush(s).catch(()=>{});
+}
+function flush(s){
+  if(!s||s!==state)return Promise.resolve();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    const { error } = await supabase.from("lifeos_dashboard_data").upsert({
-      user_id: user.id,
-      data: dashboardData,
-      updated_at: new Date().toISOString(),
-    });
-    if (error) {
-      errorBox.textContent = "ذخیره در فضای ابری ناموفق بود: " + error.message;
-      console.error(error);
+  if(s.saving)return s.saving;
+  if(!s.pending)return Promise.resolve();
+  s.saving=(async()=>{
+    while(s===state && s.pending){
+      const next=s.pending;
+      const patch=Object.fromEntries(fields.filter(k=>!equal(next[k],s.base[k])).map(k=>[k,next[k]]));
+      if(Object.keys(patch).length){
+        let result;
+        try{result=await sync(s.id,s.versions,patch)}
+        catch(err){
+          if(!err.message?.includes("lifeos_conflict")||!patch.activity)throw err;
+          const fresh=await sync(s.id,s.versions);
+          if(!fresh.changes.activity||Object.keys(patch).some(k=>k!=="activity"&&fresh.changes[k]))throw err;
+          const oldIds=new Set(s.base.activity.map(x=>String(x.id)));
+          const added=patch.activity.filter(x=>!oldIds.has(String(x.id)));
+          const ids=new Set(added.map(x=>String(x.id)));
+          patch.activity=[...added,...fresh.changes.activity.filter(x=>!ids.has(String(x.id)))].slice(0,30);
+          result=await sync(s.id,{...s.versions,activity:fresh.versions.activity},patch);
+          s.extra=patch.activity;
+        }
+        if(s!==state)return;
+        Object.assign(s.versions,result.versions);
+        Object.assign(s.base,clone(patch));
+        cache(s);
+      }
+      if(next===s.pending)s.pending=null;
+      saveNotice(s,null);
     }
-  }, 400);
+  })().catch(err=>{if(s===state)saveNotice(s,err);throw err}).finally(()=>{s.saving=null});
+  return s.saving;
+}
+window.persistLifeosCloud = dashboardData=>{
+  const s=state;
+  if(!s||s.id!==window.lifeosUser?.id)return;
+  const copy=clone(dashboardData);
+  if(s.extra){const ids=new Set(copy.activity.map(x=>String(x.id)));copy.activity=[...copy.activity,...s.extra.filter(x=>!ids.has(String(x.id)))].sort((a,b)=>b.ts-a.ts).slice(0,30)}
+  s.pending=copy;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>flush(s).catch(()=>{}),250);
 };
-
+window.addEventListener('online',()=>flush(state).catch(()=>{}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush(state).catch(()=>{})});
 async function loadUser(user) {
   const app = document.querySelector(".app");
+  if(user && state?.id===user.id){window.lifeosUser=user;return}
+  const ticket=++generation;
+  if(state){try{localStorage.removeItem(key(state.id))}catch{}}
+  state=null;clearTimeout(saveTimer);saveNotice(null,null);
   window.lifeosUser = user;
   if (!user) {
     window.lifeosDisplayName = "";
@@ -99,21 +159,24 @@ async function loadUser(user) {
   if (app) app.style.visibility = "hidden";
   errorBox.textContent = "";
   try {
-    const { data: row, error } = await supabase
-      .from("lifeos_dashboard_data")
-      .select("data")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (error) throw error;
-
+    let cached;
+    try{cached=JSON.parse(localStorage.getItem(key(user.id)))}catch{}
+    if(!cached?.versions||!fields.every(k=>Array.isArray(cached?.data?.[k])))cached=null;
+    const result=await sync(user.id,cached?.versions||{});
+    if(ticket!==generation)return;
+    const base={...emptyDashboard(),...cached?.data,...result.changes};
+    state={id:user.id,base,versions:result.versions};
+    cache(state);
     const displayName = String(user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "دوست").trim();
     window.lifeosDisplayName = displayName;
     window.lifeosSetDisplayName?.(displayName);
     // A first-time account starts with blank, ready-to-use lists; no demo/local data is copied.
-    window.applyLifeosCloudData?.(row?.data || emptyDashboard());
+    window.applyLifeosCloudData?.(clone(base));
     gate.hidden = true;
     if (app) app.style.visibility = "visible";
   } catch (err) {
+    if(ticket!==generation)return;
+    state=null;
     errorBox.textContent = "خطای اتصال به دیتابیس: " + err.message;
     gate.hidden = false;
     if (app) app.style.visibility = "hidden";

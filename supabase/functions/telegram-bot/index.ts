@@ -53,6 +53,7 @@ async function db(path: string, init: RequestInit = {}) {
     headers: dbHeaders(init.headers as Record<string, string> | undefined),
   });
   const body = await response.text();
+  if (!response.ok && body.includes("lifeos_conflict"))throw new Error("lifeos_conflict");
   if (!response.ok) throw new Error(`Database request failed (${response.status})`);
   return body ? JSON.parse(body) : null;
 }
@@ -179,7 +180,8 @@ async function sendDashboardButton(chatId: number) {
   });
 }
 
-async function answerWithOpenRouter(prompt: string, forceWebSearch = false) {
+async function answerWithOpenRouter(userId:string, prompt: string, forceWebSearch = false) {
+  if(!await db("rpc/lifeos_ai_allow",{method:"POST",body:JSON.stringify({p_user:userId})}))return "سقف استفاده از هوش مصنوعی ۵ درخواست در دقیقه و ۳۰ درخواست در روز است. بعداً دوباره امتحان کن.";
   const apiKey = Deno.env.get("OPENROUTER_API_KEY");
   if (!apiKey) return "پاسخ هوشمند هنوز تنظیم نشده است. کلید OpenRouter را در Supabase Secrets اضافه کن.";
   const webSearch = forceWebSearch || /امروز|الان|فعلی|جدیدترین|آخرین|اخبار|قیمت|آب.?و.?هوا|وضعیت|جست.?وجو|سرچ|تحقیق|هفته.?ی جاری|current|latest|today|news|price|weather|search|research/i.test(prompt);
@@ -269,17 +271,18 @@ async function userForChat(chatId: number) {
   return rows?.[0]?.user_id as string | undefined;
 }
 
-async function readDashboard(userId: string) {
-  const rows = await db(`lifeos_dashboard_data?select=data&user_id=eq.${encodeURIComponent(userId)}`);
-  return rows?.[0]?.data ?? { tasks: [], notes: [], events: [], reminders: [], activity: [] };
+const baselines=new WeakMap<object,{versions:Record<string,string>,data:Record<string,unknown>}>();
+async function readDashboard(userId:string){
+  const res=await db("rpc/lifeos_sync",{method:"POST",body:JSON.stringify({p_user:userId,p_known:{},p_patch:{}})});
+  const data=res.changes;
+  baselines.set(data,{versions:res.versions,data:structuredClone(data)});
+  return data;
 }
-
-async function saveDashboard(userId: string, data: Record<string, unknown>) {
-  await db("lifeos_dashboard_data?on_conflict=user_id", {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ user_id: userId, data, updated_at: new Date().toISOString() }),
-  });
+async function saveDashboard(userId:string,data:Record<string,unknown>){
+  const base=baselines.get(data);
+  if(!base)throw new Error("Missing dashboard snapshot");
+  const patch=Object.fromEntries(Object.entries(data).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(base.data[k])));
+  await db("rpc/lifeos_sync",{method:"POST",body:JSON.stringify({p_user:userId,p_known:base.versions,p_patch:patch})});
 }
 
 async function addTask(userId: string, data: Record<string, unknown>, tasks: Array<Record<string, unknown>>, title: string, chatId: number) {
@@ -789,7 +792,14 @@ async function handleCallbackQuery(callback: Record<string, unknown>) {
   await sendMessage(chatId, `کار تکمیل شد ✅\n${String(task.title ?? "")}`);
 }
 
-async function handleMessage(message: Record<string, unknown>) {
+async function handleMessage(message:Record<string,unknown>){
+  try{return await processMessage(message)}catch(e){
+    const id=(message.chat as {id?:number})?.id;
+    if(id && e instanceof Error && e.message==="lifeos_conflict")return sendMessage(id,"برنامه هم‌زمان تغییر کرد. چیزی ذخیره نشد، دوباره بفرست.");
+    throw e;
+  }
+}
+async function processMessage(message: Record<string, unknown>) {
   const chat = message.chat as { id?: number; type?: string } | undefined;
   const chatId = chat?.id;
   const rawText = typeof message.text === "string" ? message.text.trim() : "";
@@ -821,6 +831,8 @@ async function handleMessage(message: Record<string, unknown>) {
 
   const userId = await userForChat(chatId);
   if (!userId) return await sendMessage(chatId, "حسابی به این چت وصل نیست. در LIFEOS اتصال تلگرام را شروع کن.");
+    const researchArgument = text.match(/^\/research\s+(.{1,1200})$/s);
+  if (researchArgument) return await sendMessage(chatId, await answerWithOpenRouter(userId,researchArgument[1], true));
   const data = await readDashboard(userId) as Record<string, unknown>;
   const tasks = Array.isArray(data.tasks) ? data.tasks as Array<Record<string, unknown>> : [];
 
@@ -858,7 +870,7 @@ async function handleMessage(message: Record<string, unknown>) {
   if (replyTo?.text === ADD_REMINDER_PROMPT) return await addScheduleItem(userId, data, "reminders", text, chatId);
   if (replyTo?.text === ADD_EVENT_PROMPT) return await addScheduleItem(userId, data, "events", text, chatId);
   if (replyTo?.text === ADD_NOTE_PROMPT) return await addNote(userId, data, text, chatId);
-  if (replyTo?.text === RESEARCH_PROMPT) return await sendMessage(chatId, await answerWithOpenRouter(text, true));
+  if (replyTo?.text === RESEARCH_PROMPT) return await sendMessage(chatId, await answerWithOpenRouter(userId,text, true));
 
   const taskArgument = text.match(/^\/task\s+(.{1,180})$/s);
   if (text === "➕ کار جدید" || text === "/task") {
@@ -916,13 +928,13 @@ async function handleMessage(message: Record<string, unknown>) {
   }
   if (eventArgument) return await addScheduleItem(userId, data, "events", eventArgument[1], chatId);
 
-  const researchArgument = text.match(/^\/research\s+(.{1,1200})$/s);
+
   if (text === "🔎 تحقیق" || text === "/research") {
     return await sendMessage(chatId, RESEARCH_PROMPT, { reply_markup: { force_reply: true, selective: true, input_field_placeholder: "پرسشت را بنویس" } });
   }
-  if (researchArgument) return await sendMessage(chatId, await answerWithOpenRouter(researchArgument[1], true));
+
   if (text.startsWith("/")) return await sendMessage(chatId, "این فرمان رو نمی‌شناسم. /help را بفرست.");
-  await sendMessage(chatId, await answerWithOpenRouter(text));
+  await sendMessage(chatId, await answerWithOpenRouter(userId,text));
 }
 
 Deno.serve(async (req: Request) => {
@@ -968,5 +980,4 @@ Deno.serve(async (req: Request) => {
     return json({ error: error instanceof Error ? error.message : "Telegram setup failed" }, 500, origin);
   }
 });
-
 
