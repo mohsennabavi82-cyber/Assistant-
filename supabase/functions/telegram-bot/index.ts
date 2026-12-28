@@ -344,19 +344,53 @@ function persianToGregorian(year: number, month: number, day: number) {
   return null;
 }
 
+// Convert spoken clock arithmetic before the shared event/reminder parser.
+function spokenClocks(input:string) {
+  const values:Record<string,number>={
+    صفر:0,یک:1,یه:1,دو:2,سه:3,چهار:4,چار:4,پنج:5,شش:6,شیش:6,هفت:7,هشت:8,نه:9,
+    ده:10,یازده:11,دوازده:12,سیزده:13,چهارده:14,چارده:14,
+    پانزده:15,پونزده:15,شانزده:16,شونزده:16,هفده:17,هیفده:17,هجده:18,هیجده:18,
+    نوزده:19,بیست:20,سی:30,چهل:40,پنجاه:50
+  };
+  const names=Object.keys(values).sort((a,b)=>b.length-a.length);
+  const units=names.filter(k=>values[k]>0&&values[k]<10).join("|");
+  const hour="(?:بیست\\s*و\\s*(?:یک|یه|دو|سه)|"+names.filter(k=>values[k]<=20).join("|")+"|\\d{1,2})";
+  const amount="(?:(?:یه|یک|1)?\\s*ربع|نیم(?:\\s*ساعت)?|(?:بیست|سی|چهل|پنجاه)\\s*و\\s*(?:"+units+")|"+names.join("|")+"|\\d{1,2})";
+  const number=(s:string):number=>{
+    const v=s.trim();
+    if(v.endsWith("ربع"))return 15;
+    if(v.startsWith("نیم"))return 30;
+    const pair=v.match(/^(بیست|سی|چهل|پنجاه)\s*و\s*(.+)$/);
+    return pair?values[pair[1]]+values[pair[2]]:values[v]??Number(v);
+  };
+  const before="("+amount+")\\s*(?:دقیقه|دیقه)?\\s+(?:مونده\\s+|مانده\\s+)?به\\s*(?:ساعت\\s*)?("+hour+")";
+  const after="("+hour+")\\s*و\\s*("+amount+")(?:\\s*(?:دقیقه|دیقه))?";
+  const pattern=new RegExp("(?<![\\p{L}\\d:])(?:"+before+"|"+after+")(?=$|[^\\p{L}\\d]|صبح|عصر|شب)","gu");
+  return input.replace(/ساعت(?=چار|شیش|شش|یه|یک|دو|سه|پنج|هفت|هشت|نه|ده|ربع|\d)/g,"ساعت ")
+    .replace(/نصف\s*شب|نیمه\s*شب/g,"شب")
+    .replace(pattern,(full,m1,h1,h2,m2)=>{
+      const h=number(h1??h2),m=number(m1??m2);
+      if(h>23 || m>59 || (h===0 && h1))return " 99:99 ";
+      const clockHour=h1 && m ? (h===1?12:h-1):h;
+      const minute=h1 && m?60-m:m;
+      return " "+clockHour+":"+String(minute).padStart(2,"0")+" ";
+    })
+    .replace(/(?<!\p{L})(چار|شیش)(?!\p{L})/gu,(_,v)=>v==="چار"?"چهار":"شش")
+    .replace(/ساعت\s+(بیست\s*و\s*(?:یک|یه|دو|سه)|سیزده|چهارده|چارده|پانزده|پونزده|شانزده|شونزده|هفده|هیفده|هجده|هیجده|نوزده|بیست)(?!\p{L})/gu,(_,v)=>"ساعت "+number(v))
+    .replace(/\s+/g," ").trim();
+}
+
 function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminder") {
   let text = normalizeReminderText(raw.normalize("NFKC")).replace(/[\u064B-\u065F\u0670ـ]/g,"")
-    .replace(/(?<!\p{L})شیش(?=و\s*نیم|صبح|عصر|شب|[^\p{L}]|$)/gu,"شش ")
-    .replace(/ساعت\s*شیش(?!\p{L})/gu,"ساعت شش")
-    .replace(/(?<!\p{L})باش\s+گاه(?!\p{L})/gu,"باشگاه")
-    .replace(/(شش|شیش|[0-9])\s*و\s*نیم(?!\p{L})/gu,"$1 و نیم").replace(/\s+/g," ").trim();
+    .replace(/(?<!\p{L})باش\s+گاه(?!\p{L})/gu,"باشگاه");
   // Extract the complete weekday before matching hours or ranges.
   const dayMatch = text.match(/(?<![\p{L}\d])(?:(?:روز\s+)?(یک|یه|دو|سه|چهار|چار|پنج|[1-5])?\s*شنب[هۀ]|(?:روز\s+)?جمعه)(?:\s+(هفته\s+(?:بعد|آینده)|بعدی|آینده|این هفته|بعد))?(?![\p{L}\d])/u);
   const dayNumbers:Record<string,number>={یک:1,یه:1,دو:2,سه:3,چهار:4,چار:4,پنج:5};
   const weekday=dayMatch ? (dayMatch[0].includes("جمعه") ? 6 : dayNumbers[dayMatch[1]] ?? Number(dayMatch[1]||0)) : null;
   if(dayMatch)text=text.replace(dayMatch[0]," ").replace(/\s+/g," ").trim();
+  text=spokenClocks(text);
   const reminderCue = /یادم\s*(?:بنداز|بیار)|(?:برام|برای\s*من|به\s*من)?\s*یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره|(?:آلارم|زنگ|هشدار)(?:\s+(?:بذار|بگذار|تنظیم\s*کن|ثبت\s*کن))?/;
-  const gymEvent = /باشگاه/.test(text) && /ساعت|دارم|داریم|میرم|می\s*روم|برم|صبح|عصر|شب/.test(text);
+  const gymEvent = /باشگاه/.test(text) && /\d{1,2}:\d{2}|ساعت|دارم|داریم|میرم|می\s*روم|برم|صبح|عصر|شب/.test(text);
   const cue = kind === "event" ? gymEvent ? /باشگاه/ : /رویداد|جلسه|قرار|ملاقات|وقت\s*(?:دکتر|قرار)|عروسی|مهمانی|کلاس|مصاحبه|سفر|دورهمی/ : reminderCue;
   if (kind === "event" && reminderCue.test(text)) return { handled: false as const };
 
@@ -368,7 +402,7 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
   if (kind === "event") {
     const clock = String.raw`(\d{1,2}|دوازده|یازده|ده|نه|هشت|هفت|شش|پنج|چهار|سه|دو|یک|یه)(?:\s*[:٫.]\s*(\d{1,2})|\s*و\s*(نیم))?\s*(صبح|بامداد|عصر|شب|بعد\s*از\s*ظهر|ظهر)?`;
     const range = text.match(new RegExp("(?:^|\\s)(?:از\\s*)?(?:ساعت\\s*)?" + clock + "\\s*تا\\s*(?:ساعت\\s*)?" + clock + "(?=$|[\\s،,.!?؟])"));
-    if (range && (cue.test(text) || /باشگاه|درس بخونم|مطالعه|تمرین|ورزش/.test(text))) {
+    if (range && (cue.test(text) || /(?:از|ساعت)\s*\d{1,2}:\d{2}\s*تا/.test(text) || /باشگاه|درس بخونم|مطالعه|تمرین|ورزش/.test(text))) {
       const invalid = { handled: true as const, error: "بازه را در یک روز و با پایان بعد از شروع بنویس. مثلاً «فردا از ساعت ۱۵ تا ۱۷ کلاس دارم»." };
       const hourAt = (i: number) => numberWords[range[i]] ?? Number(range[i]);
       const minuteAt = (i: number) => Number(range[i+1] || (range[i+2] ? 30 : 0));
@@ -419,14 +453,14 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
     hour = numberWords[timeMatch[1]];
     minute = timeMatch[2] ? 30 : 0;
   }
-  if (hour < (endTime ? 0 : 1) || hour > 24 || minute < 0 || minute > 59 || (hour === 24 && minute !== 0)) {
+  if (hour < 0 || hour > 24 || minute < 0 || minute > 59 || (hour === 24 && minute !== 0)) {
     return { handled: true as const, error: kind === "event" ? "ساعت رویداد را درست متوجه نشدم؛ مثلاً «فردا ساعت ۱۷:۳۰ جلسه دارم»." : "ساعت را درست متوجه نشدم. مثلاً «فردا ساعت ۱۷:۳۰ یادم بنداز…» بنویس." };
   }
   const hasMorning = /صبح|بامداد/.test(text);
-  const hasEvening = /عصر|شب|بعد\s*از\s*ظهر/.test(text);
+  const hasEvening = /عصر|شب|بعد\s*از\s*ظهر|ظهر/.test(text);
   if (hour === 24) hour = 0;
-  else if (hasEvening && hour < 12) hour += 12;
-  else if ((hasMorning || /شب/.test(text)) && hour === 12) hour = 0;
+  else if (!endTime && hasEvening && hour > 0 && hour < 12) hour += 12;
+  else if (!endTime && (hasMorning || /شب/.test(text)) && hour === 12) hour = 0;
   else if (!endTime && !hasMorning && !hasEvening && hour >= 1 && hour <= 6) hour += 12;
   const time = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 
@@ -486,7 +520,7 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
   const title = (quotedLabel || text
     .replace(timeMatch[0], " ")
     .replace(datePhrase, " ")
-    .replace(/(?:صبح|بامداد|بعد\s*از\s*ظهر|عصر|شب)/g, " ")
+    .replace(/(?:صبح|بامداد|بعد\s*از\s*ظهر|ظهر|عصر|شب)/g, " ")
     .replace(/(?:یه|یک)?\s*(?:آلارم|زنگ|هشدار|یادآور|یادآوری)/g, " ")
     .replace(/(?:برای|با\s*برچسب|عنوان|بذار|بگذار|تنظیم\s*کن|ثبت\s*کن)/g, " ")
     .replace(/لطفاً?|لطفا/g, " ")
