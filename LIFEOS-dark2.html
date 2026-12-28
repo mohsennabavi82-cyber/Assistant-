@@ -351,12 +351,12 @@ button{cursor:pointer;background:none;border:0}
 .event-hours input{padding-inline:8px}
 #eventSpan{margin:0;font-size:12px}
 @media(max-width:360px){.event-hours{grid-template-columns:1fr}}
-.day-clock{margin-bottom:16px}
+.day-clock{margin-top:16px}
 .day-clock .card-head{flex-wrap:wrap;margin-bottom:6px;color:var(--ink)}
 .day-clock .card-head span{font-size:12px;color:var(--muted)}
 .hour-scroll{overflow:auto;max-height:min(52vh,440px);margin-top:12px;background:#080e2699;border:1px solid var(--line);border-radius:14px}
 .hour-grid{position:relative;padding-bottom:32px}
-.hour-line{display:flex;width:100%;height:72px;align-items:flex-start;padding:5px 8px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);background:linear-gradient(transparent 49%,#9899ed12 50%,transparent 51%)}
+.hour-line{display:flex;width:100%;height:60px;align-items:flex-start;padding:5px 8px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);background:linear-gradient(transparent 49%,#9899ed12 50%,transparent 51%)}
 .hour-line:hover,.hour-line:focus-visible{background:#8871ff22;color:white}
 .hour-lanes{position:absolute;inset:0 56px 0 0;pointer-events:none}
 .hour-block{pointer-events:auto;position:absolute;text-align:right;overflow:hidden;padding:4px 9px;border-radius:9px;background:linear-gradient(110deg,#252765,#49368d);border-inline-start:3px solid #aa96ff;color:white;font-size:12px;line-height:20px}
@@ -662,10 +662,10 @@ function hourlyDay(){
   const blocks=entries.map(e=>{
     const time=faNumStr(slotClock(e.start)+(e.bell?'':' تا '+slotClock(e.end)));
     const label=(e.blocked?'تداخل · ':e.bell?'یادآور · ':'')+e.title;
-    const height=e.bell?32:Math.max(32,(e.end-e.start)*1.2-2);
-    return '<button type="button" class="hour-block '+(e.blocked?'overlap':e.bell?'alarm':'')+'" data-edit-'+(e.bell?'reminder':'event')+'="'+esc(e.id)+'" style="top:'+e.start*1.2+'px;right:'+100*e.lane/total+'%;width:calc('+100/total+'% - 4px);height:'+height+'px" title="'+esc(label+' '+time)+'"><b>'+esc(label)+'</b> <span>'+time+'</span></button>';
+    const height=e.bell?28:Math.max(28,e.end-e.start-2);
+    return '<button type="button" class="hour-block '+(e.blocked?'overlap':e.bell?'alarm':'')+'" data-edit-'+(e.bell?'reminder':'event')+'="'+esc(e.id)+'" style="top:'+e.start+'px;right:'+100*e.lane/total+'%;width:calc('+100/total+'% - 4px);height:'+height+'px" title="'+esc(label+' '+time)+'"><b>'+esc(label)+'</b> <span>'+time+'</span></button>';
   }).join('');
-  return '<section class="card day-clock"><div class="card-head"><h3>'+ic('clock',18)+'برنامهٔ ساعتی</h3><span>'+fmtDate(selDay)+'</span></div><p class="note-small">برای ثبت، ساعت خالی را بزن. برای ویرایش، روی برنامه بزن. رویداد بدون پایان یک ساعت در نظر گرفته می‌شود.</p><div class="hour-scroll" tabindex="0" data-scroll="'+Math.max(0,(entries[0]?.start??480)*1.2-48)+'"><div class="hour-grid" style="min-width:'+(58+total*130)+'px">'+rows+'<div class="hour-lanes">'+blocks+'</div></div></div></section>';
+  return '<section class="card day-clock"><div class="card-head"><h3>'+ic('clock',18)+'برنامهٔ ساعتی</h3><span>'+fmtDate(selDay)+'</span></div><p class="note-small">برای ثبت، ساعت خالی را بزن. برای ویرایش، روی برنامه بزن. رویداد بدون پایان یک ساعت در نظر گرفته می‌شود.</p><div class="hour-scroll" tabindex="0" data-scroll="'+Math.max(0,(entries[0]?.start??480)-48)+'"><div class="hour-grid" style="min-width:'+(58+total*130)+'px">'+rows+'<div class="hour-lanes">'+blocks+'</div></div></div></section>';
 }
 function calendarPage(){
   const T=today(),{first,len,start}=monthInfo();
@@ -678,12 +678,12 @@ function calendarPage(){
   const KL={ev:['رویداد','ev'],rm:['یادآور','rm'],task:['وظیفه','mid']};
   const up=data.events.filter(e=>e.date>=T).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,5);
   return head('تقویم زندگی','برنامه‌ها، یادآورها و رویدادها',addBtn('event','رویداد جدید',selDay))+
-  `${hourlyDay()}<div class="cal-layout"><div class="card">${calNav()}<div class="big-grid">${cells}</div></div>
+  `<div class="cal-layout"><div class="card">${calNav()}<div class="big-grid">${cells}</div></div>
   <div class="card"><div class="card-head"><h3>${ic('calendar',18)}${fmtDate(selDay)}${selDay===T?' · امروز':''}</h3></div>
     ${items.map(x=>`<div class="day-item"><div class="task-copy"><b ${x.done?'style="text-decoration:line-through;opacity:.6"':''}>${esc(x.t)}</b><small>${x.time?esc(eventClock(x)):'تمام روز'}</small></div><span class="tag ${KL[x.k][1]}">${KL[x.k][0]}</span>${x.k==='ev'?`<button class="icon-ghost" data-edit-event="${x.id}" aria-label="ویرایش رویداد">${ic('edit',16)}</button><button class="icon-ghost" data-del-event="${x.id}" aria-label="حذف رویداد">${ic('trash',16)}</button>`:x.k==='rm'?`<button class="icon-ghost" data-edit-reminder="${x.id}" aria-label="ویرایش یادآور">${ic('edit',16)}</button><button class="icon-ghost" data-del-reminder="${x.id}" aria-label="حذف یادآور">${ic('trash',16)}</button>`:''}</div>`).join('')||'<div class="empty">برنامه‌ای برای این روز ثبت نشده.</div>'}
     <div class="side-title">رویدادهای پیش رو</div>
     ${up.map(e=>`<div class="day-item"><span class="time-txt">${esc(eventClock(e))}</span><div class="task-copy"><b>${esc(e.title)}</b><small>${fmtDate(e.date)}</small></div></div>`).join('')||'<div class="empty">رویدادی در پیش نیست.</div>'}
-  </div></div>`;
+  </div></div>${hourlyDay()}`;
 }
 function analyticsPage(){
   const T=today(),done=data.tasks.filter(t=>t.done).length,total=data.tasks.length,rate=total?Math.round(done/total*100):0,late=data.tasks.filter(t=>!t.done&&t.date&&t.date<T).length;
