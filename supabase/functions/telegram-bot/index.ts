@@ -161,7 +161,7 @@ async function sendMessage(chatId: number, text: string, extra: Record<string, u
 
 async function sendWelcomeMessage(chatId: number, linked: boolean) {
   const text = linked
-    ? "<b>سلام، خوش برگشتی به LIFEOS 👋</b>\n<blockquote>دستیار شخصی تو برای مرتب‌کردن کارها و برنامه‌های روزانه 🌱</blockquote>\n✅ حسابت به داشبورد متصل است.\n\n<b>از منوی پایین استفاده کن:</b>\n📋 کارهای باز و کار جدید\n⏰ یادآورها و 📝 یادداشت‌ها\n🗓 تقویم، رویداد و گزارش\n\nهر سؤال یا درخواستی داشتی، همین‌جا برام بنویس."
+    ? "<b>سلام، خوش برگشتی به LIFEOS 👋</b>\n<blockquote>دستیار شخصی تو برای مرتب‌کردن کارها و برنامه‌های روزانه 🌱</blockquote>\n✅ حسابت به داشبورد متصل است.\n🎙 ویس خصوصی با Groq به متن تبدیل می‌شود و فرمان روشن را خودکار ثبت می‌کنم.\n\n<b>از منوی پایین استفاده کن:</b>\n📋 کارهای باز و کار جدید\n⏰ یادآورها و 📝 یادداشت‌ها\n🗓 تقویم، رویداد و گزارش\n\nهر سؤال یا درخواستی داشتی، همین‌جا برام بنویس."
     : "<b>سلام! به LIFEOS خوش اومدی 👋</b>\n<blockquote>یک همراه ساده برای برنامه‌ریزی، یادآوری و ثبت ایده‌ها 🌱</blockquote>\n\nبرای شروع، از داشبورد LIFEOS گزینهٔ <b>اتصال حساب به تلگرام</b> را بزن و بعد لینک را باز کن و Start را انتخاب کن.\n\nبعد از اتصال، دکمه‌های مدیریت کارها و یادداشت‌ها همین‌جا در دسترست هستند.\n\n🏠 با دکمهٔ «داشبورد من» هم هر وقت خواستی به برنامه برگرد.";
   await sendMessage(chatId, text, { parse_mode: "HTML" });
 }
@@ -606,14 +606,15 @@ async function sendRecall(data: Record<string, unknown>, chatId: number) {
   await sendMessage(chatId, `یادداشت‌های ذخیره‌شده 🧠\n${body || "هنوز یادداشتی ذخیره نکردی."}`);
 }
 
-const voiceHelp = "🎙 ویس فارسی تا ۶۰ ثانیه بفرست و «تبدیل و ثبت» را بزن.\n• وظیفه خرید کتاب\n• فردا ساعت ۹ صبح یادم بنداز برم بانک\n• فردا از ساعت ۳ تا ۵ کلاس دارم\n• یادداشت ایده برای پروژه";
-async function voiceOffer(chatId:number, msg:any){
-  if(!await userForChat(chatId))return sendMessage(chatId,"ابتدا تلگرام را از تنظیمات LIFEOS وصل کن.");
-  if(!Deno.env.get("GROQ_API_KEY"))return sendMessage(chatId,"تبدیل ویس هنوز راه‌اندازی نشده. فعلاً فرمان را متنی بفرست.");
-  if(msg.voice.duration>60 || msg.voice.file_size>4000000)return sendMessage(chatId,"ویس کوتاه‌تر از ۶۰ ثانیه و زیر ۴ مگابایت بفرست.");
-  await telegram("sendMessage",{chat_id:chatId,reply_parameters:{message_id:msg.message_id},
-    text:"برای تبدیل گفتار به متن، این ویس به Groq فرستاده می‌شود و فرمان شناسایی‌شده در حساب LIFEOS ثبت می‌شود.",
-    reply_markup:{inline_keyboard:[[{text:"🎙 تبدیل و ثبت",callback_data:"voice:save"},{text:"انصراف",callback_data:"voice:cancel"}]]}});
+const voiceHelp = "🎙 ویس فارسی تا ۶۰ ثانیه بفرست. صدا با Groq به متن تبدیل و فرمان روشن خودکار ثبت می‌شود.\n• وظیفه خرید کتاب\n• فردا ساعت ۹ صبح یادم بنداز برم بانک\n• فردا از ساعت ۳ تا ۵ کلاس دارم\n• یادداشت ایده برای پروژه";
+async function processVoice(chatId:number, source:any){
+  if(source.chat?.type!=="private" || source.from?.id!==chatId || !source.voice?.file_id)return;
+  const userId=await userForChat(chatId);
+  if(!userId)return sendMessage(chatId,"ابتدا تلگرام را از تنظیمات LIFEOS وصل کن.");
+  if(!Deno.env.get("GROQ_API_KEY"))return sendMessage(chatId,"تبدیل ویس در دسترس نیست. فرمان را متنی بفرست.");
+  if(source.voice.duration>60 || source.voice.file_size>4000000)return sendMessage(chatId,"ویس حداکثر ۶۰ ثانیه و زیر ۴ مگابایت بفرست.");
+  const edit=(text:string)=>sendMessage(chatId,text,{reply_parameters:{message_id:source.message_id,allow_sending_without_reply:true}});
+  await transcribeVoice(chatId,userId,source,edit);
 }
 
 async function registerSpeech(chatId:number,userId:string,raw:string,choice=""){
@@ -649,19 +650,7 @@ async function registerSpeech(chatId:number,userId:string,raw:string,choice=""){
   ]}});
 }
 
-async function voiceAction(cb:any){
-  const m=cb.message,chatId=m?.chat?.id,source=m?.reply_to_message;
-  if(m?.chat?.type!=="private" || !chatId || cb.from?.id!==chatId)return;
-  PRIVATE_CHAT_IDS.add(chatId);
-  await telegram("answerCallbackQuery",{callback_query_id:cb.id}).catch(()=>{});
-  const userId=await userForChat(chatId);
-  const cancel=cb.data!=="voice:save" || !userId || !source?.voice?.file_id || source.from?.id!==chatId || Date.now()/1000-m.date>600;
-  const edit=(text:string)=>telegram("editMessageText",{chat_id:chatId,message_id:m.message_id,text,reply_markup:{inline_keyboard:[]}});
-  // Claim the button before downloading. Duplicate callbacks cannot repeat this edit.
-  try{
-    await telegram("editMessageReplyMarkup",{chat_id:chatId,message_id:m.message_id,reply_markup:{inline_keyboard:[]}});
-    await edit(cancel?"لغو شد یا مهلت تمام شد.":"در حال تبدیل ویس…")}catch{return}
-  if(cancel || !userId)return;
+async function transcribeVoice(chatId:number,userId:string,source:any,edit:(text:string)=>Promise<void>){
   try{
     const key=Deno.env.get("GROQ_API_KEY");
     if(!key)throw Error();
@@ -683,7 +672,7 @@ async function voiceAction(cb:any){
     }
     const raw=(await result.json()).text;
     if(typeof raw!=="string" || !raw.trim() || await userForChat(chatId)!==userId)throw Error();
-    await edit("🎙 "+raw.slice(0,2000));
+    await edit("🎙 "+raw.slice(0,2000)).catch(()=>{});
     await registerSpeech(chatId,userId,raw);
   }catch{
     await sendMessage(chatId,"پردازش ویس کامل نشد. قبل از ارسال مجدد، داشبورد را بررسی کن.").catch(()=>{});
@@ -711,7 +700,7 @@ async function handleCallbackQuery(callback: Record<string, unknown>) {
     if(!uid)return sendMessage(chatId,"ابتدا حساب تلگرام را وصل کن.");
     return registerSpeech(chatId,uid,msg.text.slice(prefix.length),payload.slice(5));
   }
-  if(callbackId && (payload==="voice:save" || payload==="voice:cancel"))return await voiceAction(callback);
+  if(callbackId && (payload==="voice:save" || payload==="voice:cancel"))return await telegram("answerCallbackQuery",{callback_query_id:callbackId,text:"برای فرمان جدید، ویس را دوباره بفرست."});
   if (!callbackId || !chatId || !payload.startsWith("done:")) return;
 
   await telegram("answerCallbackQuery", { callback_query_id: callbackId });
@@ -739,7 +728,7 @@ async function handleMessage(message: Record<string, unknown>) {
   const text = cleanCommand(rawText);
   if(chatId && chat?.type==="private" && message.voice){
     PRIVATE_CHAT_IDS.add(chatId);
-    return await voiceOffer(chatId,message);
+    return await processVoice(chatId,message);
   }
   if (!chatId || !text) return;
   if (chat.type === "private") PRIVATE_CHAT_IDS.add(chatId);
@@ -880,7 +869,12 @@ Deno.serve(async (req: Request) => {
       const update = await req.json();
       if (update.message) {
         await ensureWebhookRegistered();
-        await handleMessage(update.message);
+        if(update.message.voice && update.message.chat?.type==="private"){
+          const job=handleMessage(update.message).catch(()=>console.warn("Voice handling failed"));
+          const runtime=(globalThis as any).EdgeRuntime;
+          if(runtime?.waitUntil)runtime.waitUntil(job);
+          else await job;
+        }else await handleMessage(update.message);
       }
       if (update.callback_query) await handleCallbackQuery(update.callback_query);
       return json({ ok: true }, 200, origin);
