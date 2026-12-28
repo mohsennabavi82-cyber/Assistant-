@@ -352,7 +352,23 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 .jalali-date-wrap{display:block;position:relative;margin-top:6px}
 .form-grid input[type="hidden"]{display:none!important}
 .jalali-date-wrap .field{margin-top:0!important;padding-left:48px!important;cursor:pointer}
-.jalali-date-toggle{position:absolute;left:7px;top:7px;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;color:#b9adff;background:rgba(124,92,255,.14)}
+:is(#entryForm,.planner-controls) :is(.field:not(textarea),select){height:48px;min-width:0;max-width:100%;font-size:14px;color-scheme:dark}
+#entryForm .form-grid,#entryForm .form-grid label,#entryForm .two{min-width:0}
+#entryForm .form-grid{grid-template-columns:minmax(0,1fr)}
+#entryForm .two{align-items:start}
+#eventSpan:empty,#eventConflict:empty{display:none}
+.time-wrap{display:block;position:relative;margin-top:6px}
+.form-grid .time-wrap input{position:relative;direction:ltr;margin:0;padding:0 10px 0 46px;font-variant-numeric:tabular-nums}
+.time-wrap input::-webkit-datetime-edit{padding:0;text-align:center}
+.time-wrap input::-webkit-date-and-time-value{text-align:center}
+.time-wrap input::-webkit-calendar-picker-indicator{position:absolute;left:2px;top:50%;transform:translateY(-50%);width:42px;height:42px;margin:0;padding:0;opacity:0;cursor:pointer}
+#modal{margin:auto;max-height:calc(100% - 32px);max-height:calc(100dvh - 32px);overflow:auto}
+#entryForm select,.planner-controls select{appearance:none;padding-left:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%23c5bbff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-position:left 14px center;background-size:20px;background-repeat:no-repeat}
+.jalali-date-display{direction:ltr;text-align:center;font-variant-numeric:tabular-nums}
+.jalali-date-toggle,.time-symbol{position:absolute;left:7px;top:24px;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:10px;color:#c5bbff;background:rgba(124,92,255,.15);border:1px solid #aa99ff28}
+.time-symbol{pointer-events:none}
+@media(max-width:400px){#entryForm .event-hours{grid-template-columns:1fr}.modal:has(#entryForm) .modal-inner{padding:18px}}
+@media(max-width:520px){#entryForm .jalali-picker,.planner-controls .jalali-picker{position:relative;display:block;top:auto;width:100%;margin-top:8px;padding:8px}#entryForm .jalali-picker[hidden],.planner-controls .jalali-picker[hidden]{display:none}}
 .jalali-date-toggle:hover{background:rgba(124,92,255,.28);color:#fff}
 .jalali-picker{position:absolute;z-index:20;top:calc(100% + 8px);right:0;width:min(310px,calc(100vw - 64px));padding:13px;border-radius:15px;border:1px solid rgba(165,155,255,.4);background:#15183f;box-shadow:0 16px 42px rgba(0,0,0,.55)}
 .jalali-picker[hidden]{display:none}
@@ -975,8 +991,8 @@ function analyticsPage(){
       <p class="note-small">کارهای باز، موعدها، رویدادها و یادآورها را در یک برنامهٔ واقع‌بینانه می‌چیند. عنوان‌ها از دستگاه خارج نمی‌شوند.</p>
       <form id="dailyPlannerForm" class="form-grid" style="margin-top:14px"><div class="planner-controls">
         ${jalaliDateField('plannerDate','روز برنامه',T)}
-        <label>شروع روز<input class="field" type="time" name="planStart" value="09:00" required></label>
-        <label>پایان روز<input class="field" type="time" name="planEnd" value="21:00" required></label>
+        <label>شروع روز<span class="time-wrap"><input class="field" type="time" name="planStart" value="09:00" required><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
+        <label>پایان روز<span class="time-wrap"><input class="field" type="time" name="planEnd" value="21:00" required><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
         <label>مدت هر نوبت تمرکز<select class="field" name="focusMinutes"><option value="25">۲۵ دقیقه</option><option value="45" selected>۴۵ دقیقه</option><option value="60">۶۰ دقیقه</option></select></label>
       </div><div class="form-actions"><button class="btn btn-primary">${ic('spark',16)}چیدن برنامهٔ روز</button></div></form>
       <div id="dailyPlannerResult" aria-live="polite"></div>
@@ -1715,11 +1731,11 @@ function modal(type,date,editId,initialTime){
   else if(type==='note'){title=editing?'ویرایش یادداشت':'یادداشت جدید';fields=`<label>عنوان<input class="field" name="title" required maxlength="80" value="${esc(editing?.title||'')}" placeholder="عنوان یادداشت"></label><label>متن<textarea name="body" rows="4" required placeholder="آنچه می‌خواهی به خاطر بسپاری…">${esc(editing?.body||'')}</textarea></label>`}
   else if(type==='event'){title=editing?'ویرایش رویداد':'رویداد جدید';fields=`<label>عنوان رویداد<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="مثلاً جلسه یا قرار"></label>${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}
     <div class="event-hours">
-      <label>ساعت شروع<input class="field" dir="ltr" name="time" type="time" required value="${esc(editing?.time||initialTime||'09:00')}"></label>
-      <label>پایان (اختیاری)<input class="field" dir="ltr" name="endTime" type="time" value="${esc(editing?.endTime||'')}"></label>
+      <label>ساعت شروع<span class="time-wrap"><input class="field" dir="ltr" name="time" type="time" required value="${esc(editing?.time||initialTime||'09:00')}"><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
+      <label>پایان (اختیاری)<span class="time-wrap"><input class="field" dir="ltr" name="endTime" type="time" value="${esc(editing?.endTime||'')}"><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
     </div>
     <div class="note-small" id="eventSpan" aria-live="polite"></div><div id="eventConflict" role="alert"></div>`}
-  else{title=editing?'ویرایش یادآور':'یادآور جدید';fields=`<label>عنوان یادآور<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="یادآوری برای…"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}<label>زمان<input class="field" name="time" type="time" value="${esc(editing?.time||'09:00')}"></label></div>`}
+  else{title=editing?'ویرایش یادآور':'یادآور جدید';fields=`<label>عنوان یادآور<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="یادآوری برای…"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}<label>زمان<span class="time-wrap"><input class="field" name="time" type="time" value="${esc(editing?.time||'09:00')}"><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label></div>`}
   if(type==='event'||type==='reminder'){
     if(!editing)fields+='<label>تکرار<select name="repeatMode"><option value="">بدون تکرار</option><option value="daily">هر روز</option><option value="weekly">هر هفته در همین روز</option><option value="custom">روزهای دلخواه هفته</option></select></label>'+
       '<div id="repeatOptions" hidden><div id="weekChoices" hidden>'+['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map((day,i)=>'<label><input type="checkbox" name="repeatDay" value="'+i+'">'+day+'</label>').join('')+'</div>'+
@@ -1816,7 +1832,7 @@ document.addEventListener('click',e=>{
   const c=s=>e.target.closest(s);
   let el;
   if(!c('.jalali-date-wrap'))document.querySelectorAll('.jalali-picker').forEach(p=>p.hidden=true);
-  if(el=c('[data-jalali-toggle]')){const wrap=el.closest('.jalali-date-wrap'),picker=wrap.querySelector('[data-jalali-picker]');if(picker.hidden){document.querySelectorAll('.jalali-picker').forEach(p=>p.hidden=true);const iso=wrap.querySelector('input[type="hidden"]').value,[gy,gm,gd]=iso.split('-').map(Number),[jy,jm]=g2j(gy,gm,gd);renderJalaliPicker(picker,jy,jm,iso);picker.hidden=false}else picker.hidden=true;return}
+  if(el=c('[data-jalali-toggle],.jalali-date-display')){const wrap=el.closest('.jalali-date-wrap'),picker=wrap.querySelector('[data-jalali-picker]');if(picker.hidden){document.querySelectorAll('.jalali-picker').forEach(p=>p.hidden=true);const iso=wrap.querySelector('input[type="hidden"]').value,[gy,gm,gd]=iso.split('-').map(Number),[jy,jm]=g2j(gy,gm,gd);renderJalaliPicker(picker,jy,jm,iso);picker.hidden=false}else picker.hidden=true;return}
   if(el=c('[data-jalali-step]')){const picker=el.closest('[data-jalali-picker]'),wrap=el.closest('.jalali-date-wrap'),iso=wrap.querySelector('input[type="hidden"]').value;let year=Number(picker.dataset.year),month=Number(picker.dataset.month)+Number(el.dataset.jalaliStep);if(month<1){month=12;year--}if(month>12){month=1;year++}renderJalaliPicker(picker,year,month,iso);return}
   if(el=c('[data-jalali-day]')){const wrap=el.closest('.jalali-date-wrap'),iso=el.dataset.jalaliDay,[gy,gm,gd]=iso.split('-').map(Number),[jy,jm,jd]=g2j(gy,gm,gd);wrap.querySelector('input[type="hidden"]').value=iso;wrap.querySelector('.jalali-date-display').value=`${faNum(jy)}/${faNum(String(jm).padStart(2,'0'))}/${faNum(String(jd).padStart(2,'0'))}`;wrap.querySelector('[data-jalali-picker]').hidden=true;wrap.closest('form')?.checkSlot?.();wrap.closest("form")?.previewSeries?.();return}
   if(el=c('[data-example]')){void copyAbout(el.querySelector('span').textContent);return}
