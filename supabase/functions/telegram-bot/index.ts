@@ -345,15 +345,42 @@ function persianToGregorian(year: number, month: number, day: number) {
 }
 
 function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminder") {
-  const text = normalizeReminderText(raw);
+  let text = normalizeReminderText(raw);
   const reminderCue = /یادم\s*(?:بنداز|بیار)|(?:برام|برای\s*من|به\s*من)?\s*یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره|(?:آلارم|زنگ|هشدار)(?:\s+(?:بذار|بگذار|تنظیم\s*کن|ثبت\s*کن))?/;
   const cue = kind === "event" ? /رویداد|جلسه|قرار|ملاقات|وقت\s*(?:دکتر|قرار)|عروسی|مهمانی|کلاس|مصاحبه|سفر|دورهمی/ : reminderCue;
-  if (!cue.test(text)) return { handled: false as const };
+  if (kind === "event" && reminderCue.test(text)) return { handled: false as const };
 
   const numberWords: Record<string, number> = {
     یک: 1, یه: 1, دو: 2, سه: 3, چهار: 4, پنج: 5, شش: 6,
     هفت: 7, هشت: 8, نه: 9, ده: 10, یازده: 11, دوازده: 12,
   };
+  let endTime: string | undefined;
+  if (kind === "event") {
+    const clock = String.raw`(\d{1,2}|دوازده|یازده|ده|نه|هشت|هفت|شش|پنج|چهار|سه|دو|یک|یه)(?:\s*[:٫.]\s*(\d{1,2})|\s*و\s*(نیم))?\s*(صبح|بامداد|عصر|شب|بعد\s*از\s*ظهر|ظهر)?`;
+    const range = text.match(new RegExp("(?:^|\\s)(?:از\\s*)?(?:ساعت\\s*)?" + clock + "\\s*تا\\s*(?:ساعت\\s*)?" + clock + "(?=$|[\\s،,.!?؟])"));
+    if (range && (cue.test(text) || /باشگاه|درس بخونم|مطالعه|تمرین|ورزش/.test(text))) {
+      const invalid = { handled: true as const, error: "بازه را در یک روز و با پایان بعد از شروع بنویس. مثلاً «فردا از ساعت ۱۵ تا ۱۷ کلاس دارم»." };
+      const hourAt = (i: number) => numberWords[range[i]] ?? Number(range[i]);
+      const minuteAt = (i: number) => Number(range[i+1] || (range[i+2] ? 30 : 0));
+      const convert = (h: number, period: string) => {
+        if (!period || h > 12) return h;
+        if (/صبح|بامداد/.test(period)) return h % 12;
+        return h === 12 ? (period === "شب" ? 0 : 12) : h + 12;
+      };
+      const first = hourAt(1), last = hourAt(5);
+      const startPeriod = range[4] || (first < 7 && last === 12 && range[8] === "ظهر" ? "صبح" : range[8]) || "";
+      const startHour = startPeriod ? convert(first,startPeriod) : first >= 1 && first <= 6 ? first+12 : first;
+      const endHour = range[8] ? convert(last,range[8]) : last >= 1 && last < 12 && (startHour >= 12 || (startHour >= 7 && last < 7 && !range[4])) ? last+12 : last;
+      if (startHour>23 || endHour>23 || minuteAt(1)>59 || minuteAt(5)>59 ||
+          endHour*60+minuteAt(5)<=startHour*60+minuteAt(1) || text.includes("|")) return invalid;
+      const fmt = (h:number,m:number) => String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");
+      endTime = fmt(endHour,minuteAt(5));
+      text = text.replace(range[0], " ساعت "+fmt(startHour,minuteAt(1))+" ").trim();
+    } else if (cue.test(text) && /(?:از\s+|ساعت\s*)\S+\s+تا\s/.test(text)) {
+      return { handled: true as const, error: "زمان پایان را هم دقیق بنویس، مثلاً از ساعت ۱۵ تا ۱۷." };
+    }
+  }
+  if (!endTime && !cue.test(text)) return { handled: false as const };
   const persianMonths = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
   const monthPattern = persianMonths.join("|");
   const persianDateMatch = text.match(new RegExp("(\\d{1,2})\\s*(" + monthPattern + ")(?:\\s*(\\d{4}))?|(" + monthPattern + ")\\s*(\\d{1,2})(?:\\s*(\\d{4}))?"));
@@ -382,7 +409,7 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
     hour = numberWords[timeMatch[1]];
     minute = timeMatch[2] ? 30 : 0;
   }
-  if (hour < 1 || hour > 24 || minute < 0 || minute > 59 || (hour === 24 && minute !== 0)) {
+  if (hour < (endTime ? 0 : 1) || hour > 24 || minute < 0 || minute > 59 || (hour === 24 && minute !== 0)) {
     return { handled: true as const, error: kind === "event" ? "ساعت رویداد را درست متوجه نشدم؛ مثلاً «فردا ساعت ۱۷:۳۰ جلسه دارم»." : "ساعت را درست متوجه نشدم. مثلاً «فردا ساعت ۱۷:۳۰ یادم بنداز…» بنویس." };
   }
   const hasMorning = /صبح|بامداد/.test(text);
@@ -390,7 +417,7 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
   if (hour === 24) hour = 0;
   else if (hasEvening && hour < 12) hour += 12;
   else if ((hasMorning || /شب/.test(text)) && hour === 12) hour = 0;
-  else if (!hasMorning && !hasEvening && hour >= 1 && hour <= 6) hour += 12;
+  else if (!endTime && !hasMorning && !hasEvening && hour >= 1 && hour <= 6) hour += 12;
   const time = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 
   let date = todayISO();
@@ -462,7 +489,7 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
     .replace(/[«»"“”']/g, " ")
     .replace(/\s+/g, " ").trim().slice(0, 100));
   if (!title) return { handled: true as const, error: kind === "event" ? "عنوان رویداد را هم بنویس؛ مثلاً «فردا ساعت ۵ جلسه با علی دارم»." : "عنوان یادآور را هم بنویس؛ مثلاً «فردا ساعت ۵ عصر یادم بنداز کتابم را ببرم»." };
-  return { handled: true as const, title, date, time };
+  return { handled: true as const, title, date, time, endTime };
 }
 
 function persianScheduleDate(iso: string) {
@@ -480,7 +507,7 @@ function parseScheduleInput(raw: string) {
   return { title, date, time };
 }
 
-async function addScheduleItem(userId: string, data: Record<string, unknown>, kind: "events" | "reminders", raw: string, chatId: number) {
+async function addScheduleItem(userId: string, data: Record<string, unknown>, kind: "events" | "reminders", raw: string, chatId: number, endTime?: string) {
   const parsed = parseScheduleInput(raw);
   if (!parsed) return await sendMessage(chatId, "قالب پیام درست نیست. نمونه:\nعنوان | 2026-12-01 | 18:30");
   if (kind === "reminders" && !parsed.time) {
@@ -488,13 +515,13 @@ async function addScheduleItem(userId: string, data: Record<string, unknown>, ki
   }
   const id = Date.now();
   const items = Array.isArray(data[kind]) ? data[kind] as Array<Record<string, unknown>> : [];
-  items.push({ id, ...parsed, timezone: "Asia/Tehran" });
+  items.push({ id, ...parsed, ...(kind === "events" && endTime ? { endTime } : {}), timezone: "Asia/Tehran" });
   data[kind] = items;
   const activity = Array.isArray(data.activity) ? data.activity as unknown[] : [];
   const label = kind === "events" ? "رویداد" : "یادآور";
   data.activity = [{ id, type: kind === "events" ? "event" : "reminder", text: `${label} جدید: ${parsed.title}`, ts: Date.now() }, ...activity].slice(0, 30);
   await saveDashboard(userId, data);
-  await sendMessage(chatId, `${label} در LIFEOS ثبت شد ✅\n${parsed.title}\n${persianScheduleDate(parsed.date)}${parsed.time ? ` · ${parsed.time.replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)])}` : ""}`);
+  await sendMessage(chatId, `${label} در LIFEOS ثبت شد ✅\n${parsed.title}\n${persianScheduleDate(parsed.date)}${parsed.time ? ` · ${(endTime ? parsed.time+" تا "+endTime : parsed.time).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)])}` : ""}`);
 }
 
 async function addNote(userId: string, data: Record<string, unknown>, raw: string, chatId: number) {
@@ -529,7 +556,7 @@ async function sendCalendar(data: Record<string, unknown>, chatId: number) {
   const reminders = Array.isArray(data.reminders) ? data.reminders as Array<Record<string, unknown>> : [];
   const tasks = Array.isArray(data.tasks) ? data.tasks as Array<Record<string, unknown>> : [];
   const lines = [
-    ...events.filter((item) => String(item.date ?? "") >= start && String(item.date ?? "") <= end).map((item) => `📌 ${item.date}${item.time ? ` ${item.time}` : ""} — ${item.title}`),
+    ...events.filter((item) => String(item.date ?? "") >= start && String(item.date ?? "") <= end).map((item) => `📌 ${item.date}${item.time ? ` ${item.time}${item.endTime ? " تا "+item.endTime : ""}` : ""} — ${item.title}`),
     ...reminders.filter((item) => String(item.date ?? "") >= start && String(item.date ?? "") <= end).map((item) => `⏰ ${item.date}${item.time ? ` ${item.time}` : ""} — ${item.title}`),
     ...tasks.filter((item) => !item.done && String(item.date ?? "") >= start && String(item.date ?? "") <= end).map((item) => `📋 ${item.date} — ${item.title}`),
   ].sort((a, b) => a.slice(2, 12).localeCompare(b.slice(2, 12))).slice(0, 20);
@@ -607,6 +634,7 @@ async function handleMessage(message: Record<string, unknown>) {
       "events",
       `${naturalEvent.title} | ${naturalEvent.date} | ${naturalEvent.time}`,
       chatId,
+      naturalEvent.endTime,
     );
   }
 
