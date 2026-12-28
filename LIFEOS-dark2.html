@@ -484,8 +484,34 @@ const DAYS=['ش','ی','د','س','چ','پ','ج'];
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const emptyData=()=>({tasks:[],notes:[],events:[],reminders:[],activity:[]});
 let data=emptyData();
+let alertPort,alertReady=false,alertStatus='',lastAlerts;
+function syncAlerts(){
+  if(!alertPort||!alertReady)return;
+  const rows=[];
+  if(window.lifeosUser)for(const kind of ['events','reminders']){
+    for(const x of data[kind]){
+      if(!x.date||!x.time||x.done)continue;
+      const at=Date.parse(x.date+'T'+x.time);
+      if(Number.isFinite(at))rows.push({at,key:kind+'-'+x.id,label:kind==='events'?'رویداد':'یادآور',title:String(x.title||'').slice(0,500)});
+    }
+  }
+  const msg=JSON.stringify(rows);
+  if(lastAlerts!==msg){alertPort.postMessage(msg);lastAlerts=msg}
+}
+window.addEventListener('message',e=>{
+  if(e.data!=='lifeos-alerts'||!e.ports[0]||e.source)return;
+  alertPort=e.ports[0];lastAlerts=null;
+  alertPort.onmessage=ev=>{alertStatus=ev.data;if(current==='settings')render()};
+  syncAlerts();
+});
+function phoneCard(){
+  if(!alertPort)return '';
+  const enabled=alertStatus.startsWith('on '),exact=alertStatus.endsWith(' exact');
+  return '<section class="card"><h3>اعلان گوشی</h3><p class="note-small">'+(enabled?'اعلان فعال است.':'اجازهٔ اعلان را در تنظیمات گوشی فعال کن.')+' '+(exact?'':'بدون دسترسی به زنگ‌ها و یادآورها ممکن است اعلان دیر برسد.')+' زمان‌ها بر اساس ساعت گوشی هستند. بعد از تغییر برنامه در تلگرام، داشبورد را دوباره باز کن.</p><button class="btn btn-primary" data-phone="test">'+(enabled?'آزمایش اعلان':'فعال کردن اعلان')+'</button> '+(exact?'':'<button class="btn btn-ghost" data-phone="exact">تنظیم زمان دقیق</button>')+'</section>';
+}
+document.addEventListener('click',e=>{const btn=e.target.closest('[data-phone]');if(btn&&e.isTrusted)alertPort?.postMessage(btn.dataset.phone)});
 ['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});
-const save=()=>window.persistLifeosCloud?.(data);
+const save=()=>{syncAlerts();return window.persistLifeosCloud?.(data)};
 const log=(type,text)=>{data.activity.unshift({id:Date.now(),type,text,ts:Date.now()});data.activity=data.activity.slice(0,30)};
 
 /* ---------- helpers ---------- */
@@ -525,7 +551,7 @@ function nav(){
   document.getElementById('sideNav').innerHTML=NAV.map(([id,icon,label])=>`<button class="nav-btn ${current===id?'active':''}" data-view="${id}">${ic(icon,19)}${label}</button>`).join('');
   document.getElementById('mobileNav').innerHTML=NAV.map(([id,icon,,short])=>`<button class="${current===id?'active':''}" data-view="${id}">${ic(icon,20)}${short}</button>`).join('');
 }
-function setView(id){current=id;window.applyLifeosCloudData=(d)=>{data=d;['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});render()}; nav();render(true);window.scrollTo({top:0,behavior:'smooth'})}
+function setView(id){current=id;window.applyLifeosCloudData=(d)=>{alertReady=true;data=d;['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});render()}; nav();render(true);window.scrollTo({top:0,behavior:'smooth'})}
 window.lifeosSetDisplayName=(name)=>{USER=String(name||'دوست').trim().slice(0,60)||'دوست';const u=document.getElementById('uname'),a=document.getElementById('avatar'),g=document.querySelector('.hero-text h2'),n=document.getElementById('settingsName');if(u)u.textContent=USER;if(a)a.textContent=USER.charAt(0);if(g)g.innerHTML=`سلام <bdi>${esc(USER)}</bdi>! 👋`;if(n)n.value=USER};
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2300)}
 
@@ -799,7 +825,7 @@ function researchPage(){
 function settingsPage(){
   const email=window.lifeosUser?.email||'';
   return head('تنظیمات','مدیریت حساب، اتصال ربات و راهنمای استفاده')+
-  `<div class="settings-layout"><section class="card deco"><div class="card-head"><h3>${ic('settings',18)}پروفایل</h3></div><form id="settingsForm" class="form-grid"><label>نام نمایشی<input class="field" id="settingsName" maxlength="60" required value="${esc(USER)}" placeholder="نامی که در برنامه دیده می‌شود"></label><label>ایمیل حساب<input class="field" value="${esc(email)}" readonly></label><div class="form-actions"><button class="btn btn-primary">ذخیره تغییرات</button></div></form><p class="note-small" id="settingsStatus" aria-live="polite"></p></section>
+  `<div class="settings-layout">${phoneCard()}<section class="card deco"><div class="card-head"><h3>${ic('settings',18)}پروفایل</h3></div><form id="settingsForm" class="form-grid"><label>نام نمایشی<input class="field" id="settingsName" maxlength="60" required value="${esc(USER)}" placeholder="نامی که در برنامه دیده می‌شود"></label><label>ایمیل حساب<input class="field" value="${esc(email)}" readonly></label><div class="form-actions"><button class="btn btn-primary">ذخیره تغییرات</button></div></form><p class="note-small" id="settingsStatus" aria-live="polite"></p></section>
   <section class="card"><div class="card-head"><h3>${ic('link',18)}اتصال ربات تلگرام</h3></div><p class="note-small">حساب LIFEOS را امن و موقت به چت تلگرام خود پیوند بده تا ربات بتواند کارها و یادآورها را با همین حساب همگام کند.</p><button class="btn btn-primary" type="button" onclick="window.connectLifeosTelegram?.()">اتصال به @MassistantNbot</button><div id="telegramStatus" style="margin-top:12px"></div></section>
 
   <section class="card deco" style="grid-column:1/-1"><div class="card-head"><h3>${ic('spark',18)}راهنمای استفاده از LIFEOS</h3></div><div class="form-grid">
@@ -810,6 +836,7 @@ function settingsPage(){
   </div></section>
     <section class="card" style="grid-column:1/-1"><div class="card-head"><h3>${ic('link',18)}حساب و دسترسی</h3></div><p class="note-small">اطلاعات هر حساب جداگانه نگهداری می‌شود. خروج از حساب، داده‌های ذخیره‌شده را حذف نمی‌کند.</p><button class="btn btn-ghost" type="button" data-logout>خروج از حساب</button></section></div>`;
 }function render(anim){
+  syncAlerts();
   document.querySelectorAll('.page').forEach(p=>{const on=p.id===current;p.classList.toggle('active',on);if(!on)p.innerHTML=''});
   const el=document.getElementById(current);
   el.innerHTML=({dashboard,tasks:tasksPage,calendar:calendarPage,notes:notesPage,analytics:analyticsPage,research:researchPage,settings:settingsPage})[current]();
@@ -1024,7 +1051,7 @@ function tick(){const d=new Date();const P=Object.fromEntries(new Intl.DateTimeF
 tick();setInterval(tick,20000);
 (function stars(){const mk=(n,a0)=>{const s=[];for(let i=0;i<n;i++){s.push(`${(Math.random()*100).toFixed(1)}vw ${(Math.random()*100).toFixed(1)}vh 0 0 rgba(${200+Math.random()*55|0},${210+Math.random()*45|0},255,${(a0+Math.random()*.5).toFixed(2)})`)}return s.join(',')};
   const a=document.querySelector('#stars .s1'),b=document.querySelector('#stars .s2');a.style.boxShadow=mk(130,.25);b.style.boxShadow=mk(45,.4)})();
-window.applyLifeosCloudData=(d)=>{data=d;['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});render()}; nav();render(true);
+window.applyLifeosCloudData=(d)=>{alertReady=true;data=d;['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});render()}; nav();render(true);
 })();
 </script>
 <script type="module" src="./supabase-app.js"></script>
