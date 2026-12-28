@@ -380,8 +380,7 @@ button{cursor:pointer;background:none;border:0}
   .sidebar{display:none}
   .main{padding:14px 14px 30px}
   .topbar{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:44px 44px;isolation:isolate}
-  .topbar::before,.topbar::after{content:"";position:absolute;pointer-events:none;inset-inline:-14px;z-index:-1}
-  .topbar::before{top:-14px;height:65px;background:radial-gradient(ellipse at 50% 115%,#20276388,transparent 65%),linear-gradient(115deg,#090f2b,#040720 55%,#090f2b)}
+  .topbar::after{content:"";position:absolute;pointer-events:none;inset-inline:-14px;z-index:-1}
   .topbar::after{top:50px;height:1px;background:linear-gradient(90deg,transparent,#5363ca 22%,#5ae8ff 39%,#9176ff 61%,#454da4 85%,transparent);box-shadow:0 0 7px #684bff99}
   .topbar .mini-brand{display:flex;grid-area:1/2;justify-content:center;justify-self:center;direction:ltr;margin:0;width:100%;height:44px;padding:0;min-width:0}
   .mini-brand svg{width:min(100%,49vw,218px);height:auto;max-height:40px;transition:transform .18s ease}
