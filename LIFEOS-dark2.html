@@ -404,6 +404,7 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #lifeDate .chosen-date{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:#7655ff29;border:1px solid #967dff66;border-radius:14px;color:#f6f5ff;font-size:16px}
 #lifeDate .chosen-date svg,#lifeDate .today-link{color:#7eeaff}
 #lifeDate .month-panel{padding:16px 0}
+.mini-grid,.big-grid,.jalali-picker-grid{position:relative}
 #lifeDate .month-panel,.card:has(>.cal-nav){overflow:clip;overflow-clip-margin:3px}
 #lifeDate .month-panel,.mini-grid,.big-grid,.cal-nav{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 #lifeDate .jalali-picker-nav{width:36px;height:36px;font-size:22px;line-height:1;background:#8981ff20}
@@ -848,28 +849,72 @@ function jalaliDateField(name,label,iso){const [gy,gm,gd]=iso.split('-').map(Num
 let monthTouch=null;
 const stillMonths=matchMedia('(prefers-reduced-motion: reduce)');
 function enterMonth(grid,step){
-  if(!grid||stillMonths.matches||!grid.animate)return;
+  if(fromSwipe||!grid||stillMonths.matches||!grid.animate)return;
   grid.animate([{transform:'translateX('+(-step*14)+'%)',opacity:.38},{transform:'translateX(0)',opacity:1}],
     {duration:245,easing:'cubic-bezier(.18,.78,.28,1)'});
 }
-function resetMonth(){
-  const g=monthTouch?.grid;
-  if(g?.style.transform){
-    const from=g.style.transform;
-    g.style.transform='';
-    if(!stillMonths.matches&&g.animate)g.animate([{transform:from},{transform:'translateX(0)'}],{duration:170,easing:'ease-out'});
+let settlingMonth=null,fromSwipe=false;
+function shiftMonth(d,dx){
+  if(stillMonths.matches||!dx)return;
+  const step=Math.sign(dx),g=d.grid;
+  if(step!==d.step){
+    d.preview?.remove();
+    const picker=d.area.matches('.month-panel');
+    const base=picker?{y:+d.area.dataset.year,m:+d.area.dataset.month}:jm;
+    const m=(base.m-1+step+12)%12+1,y=base.y+Math.floor((base.m-1+step)/12);
+    const preview=g.cloneNode(false);
+    preview.removeAttribute('style');
+    preview.inert=true;preview.setAttribute('aria-hidden','true');
+    if(picker){
+      const temp=document.createElement('div');
+      renderJalaliPicker(temp,y,m,d.area.dataset.chosen);
+      preview.replaceChildren(...temp.querySelector('.jalali-picker-grid').childNodes);
+    }else preview.innerHTML=g.matches('.mini-grid')?miniDays({y,m}):lifeDays({y,m});
+    preview.style.cssText='position:absolute;top:0;width:100%;left:'+(-step*d.width)+'px;pointer-events:none';
+    g.append(preview);d.preview=preview;d.step=step;
+    d.label=MONTHS[m-1]+' '+faNum(y);
   }
+  d.xShift=Math.max(-d.width,Math.min(d.width,dx));
+  g.style.transform='translate3d('+d.xShift+'px,0,0)';
+  if(d.title)d.title.textContent=Math.abs(dx)>34?d.label:d.original;
+}
+function settleMonth(d,button){
   monthTouch=null;
+  const g=d.grid;
+  if(!d.preview){button?.click();return}
+  let ended=false;
+  const finish=()=>{
+    if(ended)return;
+    ended=true;settlingMonth=null;
+    d.motion?.cancel();d.preview.remove();g.style.transform='';
+    if(d.title)d.title.textContent=d.original;
+    if(button?.isConnected){
+      fromSwipe=true;
+      try{button.click()}finally{fromSwipe=false}
+    }
+  };
+  if(!g.isConnected||!g.animate||stillMonths.matches)return finish();
+  const end=button?d.step*d.width:0;
+  settlingMonth=finish;
+  d.motion=g.animate([{transform:g.style.transform},{transform:'translate3d('+end+'px,0,0)'}],
+    {duration:Math.min(240,110+Math.abs(end-d.xShift)*.5),easing:'cubic-bezier(.2,.7,.25,1)',fill:'forwards'});
+  d.motion.onfinish=finish;
+  setTimeout(finish,270);
+}
+function resetMonth(){
+  if(monthTouch)settleMonth(monthTouch,null);
 }
 document.addEventListener('touchstart',e=>{
   resetMonth();
+  settlingMonth?.();
   if(e.touches.length!==1)return;
   const area=e.target.closest('#lifeDate .month-panel,.mini-grid,.big-grid,.cal-nav');
   if(!area)return;
   const grid=area.matches('.month-panel')?area.querySelector('.jalali-picker-grid'):area.matches('.cal-nav')?area.nextElementSibling:area;
   if(!grid)return;
   const t=e.touches[0];
-  monthTouch={area,grid,id:t.identifier,x:t.clientX,y:t.clientY,width:grid.clientWidth};
+  const title=grid.previousElementSibling.querySelector('.t,strong');
+  monthTouch={area,grid,title,original:title?.textContent,id:t.identifier,x:t.clientX,y:t.clientY,width:grid.getBoundingClientRect().width+18};
 },{passive:true,capture:true});
 document.addEventListener('touchmove',e=>{
   const d=monthTouch,t=e.touches[0];
@@ -881,7 +926,7 @@ document.addEventListener('touchmove',e=>{
     d.horizontal=true;
     d.grid.getAnimations?.().forEach(a=>a.cancel());
   }
-  if(!stillMonths.matches)d.grid.style.transform='translateX('+Math.sign(dx)*Math.min(Math.abs(dx)*.55,d.width*.24)+'px)';
+  shiftMonth(d,dx);
 },{passive:true,capture:true});
 document.addEventListener('touchcancel',resetMonth,{passive:true,capture:true});
 document.addEventListener('touchend',e=>{
@@ -897,7 +942,8 @@ document.addEventListener('touchend',e=>{
   if(!button)return resetMonth();
   if(e.cancelable)e.preventDefault();
   monthTouch=null;
-  button.click();
+  shiftMonth(start,dx);
+  settleMonth(start,button);
 },{passive:false,capture:true});
 function openLifeDate(wrap){
   const field=wrap.querySelector('input[type=hidden]'),pop=document.createElement('dialog');
@@ -947,7 +993,7 @@ function renderJalaliPicker(picker,year,month,selected){
   const week=['ش','ی','د','س','چ','پ','ج'].map(x=>`<span class="jalali-picker-week">${x}</span>`).join('');
   let days='<span></span>'.repeat(start);
   for(let d=1;d<=len;d++){const iso=isoFromJalali(year,month,d);days+=`<button type="button" class="jalali-picker-day ${iso===selected?'selected':''} ${iso===todayIso?'today':''}" aria-pressed="${iso===selected}" aria-label="${fmtDate(iso)}${iso===todayIso?'، امروز':''}" data-jalali-day="${iso}">${faNum(d)}</button>`}
-  picker.dataset.year=year;picker.dataset.month=month;picker.innerHTML=`<div class="jalali-picker-head"><button type="button" class="jalali-picker-nav" data-jalali-step="-1" aria-label="ماه قبل">${ic('chevR',18)}</button><strong aria-live="polite">${MONTHS[month-1]} ${faNum(year)}</strong><button type="button" class="jalali-picker-nav" data-jalali-step="1" aria-label="ماه بعد">${ic('chevL',18)}</button></div><div class="jalali-picker-grid">${week}${days}</div>`;
+  picker.dataset.chosen=selected||"";picker.dataset.year=year;picker.dataset.month=month;picker.innerHTML=`<div class="jalali-picker-head"><button type="button" class="jalali-picker-nav" data-jalali-step="-1" aria-label="ماه قبل">${ic('chevR',18)}</button><strong aria-live="polite">${MONTHS[month-1]} ${faNum(year)}</strong><button type="button" class="jalali-picker-nav" data-jalali-step="1" aria-label="ماه بعد">${ic('chevL',18)}</button></div><div class="jalali-picker-grid">${week}${days}</div>`;
 }
 
 const nowD=new Date();const tj=g2j(nowD.getFullYear(),nowD.getMonth()+1,nowD.getDate());
@@ -955,7 +1001,23 @@ let jm={y:tj[0],m:tj[1]};
 let selDay=today();
 let current='dashboard',tq='',tf='all',nq='';
 window.lifeosResetView=()=>{current='dashboard';tq=nq='';tf='all';document.getElementById('globalSearch').value='';nav();window.scrollTo(0,0)};
-function monthInfo(){const g=j2g(jm.y,jm.m,1);const first=new Date(Date.UTC(g[0],g[1]-1,g[2],12));const ny=jm.m===12?jm.y+1:jm.y,nm=jm.m===12?1:jm.m+1;const n=j2g(ny,nm,1);const next=new Date(Date.UTC(n[0],n[1]-1,n[2],12));return{first,len:Math.round((next-first)/864e5),start:(first.getUTCDay()+1)%7}}
+function monthInfo(month=jm){const g=j2g(month.y,month.m,1);const first=new Date(Date.UTC(g[0],g[1]-1,g[2],12));const ny=month.m===12?month.y+1:month.y,nm=month.m===12?1:month.m+1;const n=j2g(ny,nm,1);const next=new Date(Date.UTC(n[0],n[1]-1,n[2],12));return{first,len:Math.round((next-first)/864e5),start:(first.getUTCDay()+1)%7}}
+function miniDays(month){
+  const T=today();
+  const {first,len,start}=monthInfo(month);
+  let cal=DAYS.map(n=>`<span class="cal-dn">${n}</span>`).join('')+'<span></span>'.repeat(start);
+  for(let d=1;d<=len;d++){const ds=isoOf(first,d);cal+=`<button class="cal-d ${ds===T?'is-today':''} ${hasItems(ds)?'has':''}" data-day="${ds}">${faNum(d)}</button>`}
+  return cal
+}
+function lifeDays(month){
+  const T=today(),{first,len,start}=monthInfo(month);
+  let cells=DAYS.map(n=>`<div class="cal-dn">${n}</div>`).join('')+'<div></div>'.repeat(start);
+  for(let d=1;d<=len;d++){
+    const ds=isoOf(first,d),ev=data.events.filter(e=>e.date===ds);
+    cells+=`<button class="bcell ${ds===T?'is-today':''} ${ds===selDay?'is-sel':''}" data-day="${ds}"><span class="day-number">${faNum(d)}</span>${ev.slice(0,1).map(e=>`<span class="chipev" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')}${ev.length>1?`<span class="more">+${faNum(ev.length-1)}</span>`:''}${!ev.length&&hasItems(ds)?'<span class="chipev" style="background:rgba(240,168,28,.15);color:#f6c256">•</span>':''}</button>`;
+  }
+  return cells
+}
 const isoOf=(first,d)=>new Date(first.getTime()+(d-1)*864e5).toISOString().slice(0,10);
 const hasItems=ds=>data.events.some(e=>e.date===ds)||data.reminders.some(r=>r.date===ds)||data.tasks.some(t=>t.date===ds&&!t.done);
 const monthTitle=()=>`${MONTHS[jm.m-1]} ${faNum(jm.y)}`;
@@ -1002,9 +1064,7 @@ function dashboard(){
   const rows=todayTasks.slice(0,4).map(t=>taskRow(t)).join('')+extra.slice(0,Math.max(0,5-Math.min(4,todayTasks.length))).map(x=>`<div class="task-row"><span class="time-chip">${ic(x.k==='ev'?'calendar':'bell',17)}</span><div class="task-copy"><b>${esc(x.t)}</b><small>${x.k==='ev'?'رویداد':'یادآور'}</small></div><span class="time-txt">${esc(eventClock(x))}</span></div>`).join('');
   const ACT={done:['check','teal'],task:['tasks','blue'],reminder:['bell',''],note:['note','amber'],event:['calendar','cyan']};
   const acts=data.activity.slice(0,5).map(a=>{const [i,c]=ACT[a.type]||['spark',''];return `<div class="act"><span class="act-ic ${c}">${ic(i,16)}</span><div><b>${esc(a.text)}</b><small>${ago(a.ts)}</small></div></div>`}).join('')||'<div class="empty">هنوز فعالیتی ثبت نشده.</div>';
-  const {first,len,start}=monthInfo();
-  let cal=DAYS.map(n=>`<span class="cal-dn">${n}</span>`).join('')+'<span></span>'.repeat(start);
-  for(let d=1;d<=len;d++){const ds=isoOf(first,d);cal+=`<button class="cal-d ${ds===T?'is-today':''} ${hasItems(ds)?'has':''}" data-day="${ds}">${faNum(d)}</button>`}
+  const cal=miniDays(jm);
   const remActive=data.reminders.filter(r=>r.date>=T).length;
   return `<div class="dash">
   <div class="card c-hero hero">${heroBg}
@@ -1119,12 +1179,7 @@ function hourlyDay(){
   return '<section class="card day-clock"><div class="card-head"><h3>'+ic('clock',18)+'برنامهٔ ساعتی</h3><span>'+fmtDate(selDay)+'</span></div><p class="note-small">برای ثبت، ساعت خالی را بزن. برای ویرایش، روی برنامه بزن. رویداد بدون پایان یک ساعت در نظر گرفته می‌شود.</p><div class="hour-scroll" tabindex="0" data-scroll="'+Math.max(0,(entries[0]?.start??480)-48)+'"><div class="hour-grid" style="min-width:'+(58+total*130)+'px">'+rows+'<div class="hour-lanes">'+blocks+'</div></div></div></section>';
 }
 function calendarPage(){
-  const T=today(),{first,len,start}=monthInfo();
-  let cells=DAYS.map(n=>`<div class="cal-dn">${n}</div>`).join('')+'<div></div>'.repeat(start);
-  for(let d=1;d<=len;d++){
-    const ds=isoOf(first,d),ev=data.events.filter(e=>e.date===ds);
-    cells+=`<button class="bcell ${ds===T?'is-today':''} ${ds===selDay?'is-sel':''}" data-day="${ds}"><span class="day-number">${faNum(d)}</span>${ev.slice(0,1).map(e=>`<span class="chipev" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')}${ev.length>1?`<span class="more">+${faNum(ev.length-1)}</span>`:''}${!ev.length&&hasItems(ds)?'<span class="chipev" style="background:rgba(240,168,28,.15);color:#f6c256">•</span>':''}</button>`;
-  }
+  const T=today(),cells=lifeDays(jm);
   const items=dayItems(selDay);
   const KL={ev:['رویداد','ev'],rm:['یادآور','rm'],task:['وظیفه','mid']};
   const up=data.events.filter(e=>upcomingEvent(e)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,5);
