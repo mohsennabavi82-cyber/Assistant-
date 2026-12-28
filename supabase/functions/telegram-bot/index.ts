@@ -345,7 +345,12 @@ function persianToGregorian(year: number, month: number, day: number) {
 }
 
 function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminder") {
-  let text = normalizeReminderText(raw);
+  let text = normalizeReminderText(raw.normalize("NFKC")).replace(/[\u064B-\u065F\u0670ـ]/g,"");
+  // Extract the complete weekday before matching hours or ranges.
+  const dayMatch = text.match(/(?<![\p{L}\d])(?:(?:روز\s+)?(یک|یه|دو|سه|چهار|چار|پنج|[1-5])?\s*شنب[هۀ]|(?:روز\s+)?جمعه)(?:\s+(هفته\s+(?:بعد|آینده)|بعدی|آینده|این هفته|بعد))?(?![\p{L}\d])/u);
+  const dayNumbers:Record<string,number>={یک:1,یه:1,دو:2,سه:3,چهار:4,چار:4,پنج:5};
+  const weekday=dayMatch ? (dayMatch[0].includes("جمعه") ? 6 : dayNumbers[dayMatch[1]] ?? Number(dayMatch[1]||0)) : null;
+  if(dayMatch)text=text.replace(dayMatch[0]," ").replace(/\s+/g," ").trim();
   const reminderCue = /یادم\s*(?:بنداز|بیار)|(?:برام|برای\s*من|به\s*من)?\s*یادآوری\s*کن|یادآور(?:م)?\s*کن|یادت\s*نره|یادم\s*نره|(?:آلارم|زنگ|هشدار)(?:\s+(?:بذار|بگذار|تنظیم\s*کن|ثبت\s*کن))?/;
   const cue = kind === "event" ? /رویداد|جلسه|قرار|ملاقات|وقت\s*(?:دکتر|قرار)|عروسی|مهمانی|کلاس|مصاحبه|سفر|دورهمی/ : reminderCue;
   if (kind === "event" && reminderCue.test(text)) return { handled: false as const };
@@ -445,19 +450,15 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
       explicitDate = true;
       date = `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}-${isoMatch[3].padStart(2, "0")}`;
     } else {
-      const weekdays = [
-        { names: ["شنبه"], day: 0 }, { names: ["یکشنبه", "یک شنبه"], day: 1 },
-        { names: ["دوشنبه", "دو شنبه"], day: 2 }, { names: ["سه شنبه"], day: 3 },
-        { names: ["چهارشنبه", "چهار شنبه"], day: 4 }, { names: ["پنجشنبه", "پنج شنبه"], day: 5 },
-        { names: ["جمعه"], day: 6 },
-      ];
-      const weekday = weekdays.flatMap((item) => item.names.map((name) => ({ name, day: item.day })))
-        .find((item) => text.includes(item.name));
-      if (weekday) {
-        datePhrase = weekday.name;
+      if (weekday !== null) {
         explicitDate = true;
-        const delta = (weekday.day - tehranWeekday(todayISO()) + 7) % 7 || 7;
-        date = addTehranDays(todayISO(), delta);
+        const today=todayISO(), current=tehranWeekday(today);
+        const qualifier=dayMatch?.[2] || "";
+        let delta=(weekday-current+7)%7;
+        if(qualifier.startsWith("هفته"))delta=7-current+weekday;
+        else if(qualifier==="این هفته")delta=weekday-current;
+        else if(delta===0 && (qualifier || hour*60+minute<=tehranMinutesNow()))delta=7;
+        date=addTehranDays(today,delta);
       } else {
         const days = text.match(/(\d{1,2})\s*روز\s*(?:دیگه|دیگر|بعد)/);
         if (days) {
@@ -494,7 +495,7 @@ function parseNaturalReminder(raw: string, kind: "reminder" | "event" = "reminde
 
 function persianScheduleDate(iso: string) {
   return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-    timeZone: "Asia/Tehran", day: "numeric", month: "long", year: "numeric",
+    timeZone: "Asia/Tehran", weekday: "long", day: "numeric", month: "long", year: "numeric",
   }).format(new Date(`${iso}T12:00:00Z`));
 }
 
