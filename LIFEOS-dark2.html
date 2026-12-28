@@ -358,6 +358,33 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #entryForm .two{align-items:start}
 #eventSpan:empty,#eventConflict:empty{display:none}
 .time-wrap{display:block;position:relative;margin-top:6px}
+#lifeDial{margin:auto;width:min(350px,calc(100% - 28px));max-height:92dvh;padding:20px;overscroll-behavior:contain;background:radial-gradient(ellipse at 85% 0%,#332c72,transparent 58%),linear-gradient(155deg,#191b49,#0e1030);text-align:center}
+#lifeDial::backdrop{background:#05061fc2;backdrop-filter:blur(5px)}
+#lifeDial h2{font-size:15px;margin:0 0 15px}
+#lifeDial .digits,#lifeDial footer,#lifeDial .period{display:flex;align-items:center;justify-content:center;gap:8px}
+#lifeDial button{color:#d8d9ff;border-radius:12px}
+#lifeDial .digits{direction:ltr;font-size:26px;color:#aca3ff}
+#lifeDial .digits button{font-size:30px;font-weight:700;width:76px;height:56px;background:#0d1034ab;border:1px solid #9899f533}
+#lifeDial .digits [aria-pressed=true]{background:#7655ff42;border-color:#967dff;color:white;box-shadow:0 0 18px #704aff30}
+#lifeDial .period{margin:12px auto;font-size:12px}
+#lifeDial .period button{padding:7px 14px}
+#lifeDial .period [aria-pressed=true]{background:#8582ff38;color:#a6eaff}
+#lifeDial .face{position:relative;width:min(100%,260px);margin:16px auto;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#1e2054,#0e1134);border:1px solid #928aff48;box-shadow:inset 0 0 30px #04062380;touch-action:none;direction:ltr}
+#lifeDial .face:before{content:"";position:absolute;inset:6px;border-radius:50%;background:repeating-conic-gradient(#9c98ff80 0deg 1deg,transparent 1deg 6deg);mask:radial-gradient(closest-side,transparent 96%,black 97%);-webkit-mask:radial-gradient(closest-side,transparent 96%,black 97%)}
+#lifeDial .hand{position:absolute;bottom:50%;left:calc(50% - 1.5px);height:37%;width:3px;transform-origin:bottom;background:linear-gradient(#946eff,#5edfff)}
+#lifeDial .hand:after,#lifeDial .hand:before{content:"";position:absolute;width:12px;height:12px;left:50%;transform:translate(-50%,-50%);border-radius:50%;background:#76eaff;box-shadow:0 0 13px #40dfff88}
+#lifeDial .hand:after{top:100%}
+#lifeDial .face button{position:absolute;width:16%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;font-weight:600;font-size:16px}
+#lifeDial .face [aria-pressed=true],#lifeDial .ok{background:linear-gradient(135deg,#906aff,#5641ed);color:white;box-shadow:0 4px 16px #6746ff66}
+#lifeDial footer{border-top:1px solid #acaaff21;padding-top:14px}
+#lifeDial footer button{font-size:14px;padding:10px 15px}
+#lifeDial .ok{min-width:88px}
+#lifeDial .clear{margin-right:auto;color:#ffafc5}
+#lifeDial .steps{display:flex;justify-content:center;align-items:center;gap:12px;font-size:12px;color:#bbc2eb;margin-bottom:12px}
+#lifeDial .steps button{width:36px;height:34px;background:#8685ff22;font-size:20px}
+.time-wrap .dial-launch{position:absolute;inset:0;width:100%;border-radius:12px;z-index:1}
+.time-wrap .dial-launch:focus-visible{outline:2px solid #8e85ff}
+.time-wrap input[type=time]{pointer-events:none}
 .form-grid .time-wrap input{position:relative;direction:ltr;margin:0;padding:0 10px 0 46px;font-variant-numeric:tabular-nums}
 .time-wrap input::-webkit-datetime-edit{padding:0;text-align:center}
 .time-wrap input::-webkit-date-and-time-value{text-align:center}
@@ -991,8 +1018,8 @@ function analyticsPage(){
       <p class="note-small">کارهای باز، موعدها، رویدادها و یادآورها را در یک برنامهٔ واقع‌بینانه می‌چیند. عنوان‌ها از دستگاه خارج نمی‌شوند.</p>
       <form id="dailyPlannerForm" class="form-grid" style="margin-top:14px"><div class="planner-controls">
         ${jalaliDateField('plannerDate','روز برنامه',T)}
-        <label>شروع روز<span class="time-wrap"><input class="field" type="time" name="planStart" value="09:00" required><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
-        <label>پایان روز<span class="time-wrap"><input class="field" type="time" name="planEnd" value="21:00" required><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
+        <label>شروع روز<span class="time-wrap"><button type="button" class="dial-launch" aria-label="انتخاب شروع روز" aria-haspopup="dialog"></button><input tabindex="-1" class="field" type="time" name="planStart" value="09:00" required><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
+        <label>پایان روز<span class="time-wrap"><button type="button" class="dial-launch" aria-label="انتخاب پایان روز" aria-haspopup="dialog"></button><input tabindex="-1" class="field" type="time" name="planEnd" value="21:00" required><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
         <label>مدت هر نوبت تمرکز<select class="field" name="focusMinutes"><option value="25">۲۵ دقیقه</option><option value="45" selected>۴۵ دقیقه</option><option value="60">۶۰ دقیقه</option></select></label>
       </div><div class="form-actions"><button class="btn btn-primary">${ic('spark',16)}چیدن برنامهٔ روز</button></div></form>
       <div id="dailyPlannerResult" aria-live="polite"></div>
@@ -1725,17 +1752,71 @@ function removeDateItem(key,id){
   box.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{dlg.close();if(i<2)remove(i===1)});
   dlg.showModal();
 }
+function openLifeDial(field){
+  const pop=document.createElement('dialog');
+  pop.id='lifeDial';pop.className='modal';pop.setAttribute('aria-labelledby','dialHeading');
+  let [h,m]=(field.value||'09:00').split(':').map(Number),minute=false;
+  const pad=n=>String(n).padStart(2,'0');
+  pop.innerHTML=`<h2 id="dialHeading"></h2>
+    <div class="digits"><button aria-label="ساعت"></button>:<button aria-label="دقیقه"></button></div>
+    <div class="period"><button>قبل از ظهر</button><button>بعد از ظهر</button></div>
+    <div class="face"><span class="hand"></span></div>
+    <div class="steps"><button aria-label="یک دقیقه بیشتر">+</button>تنظیم دقیقه<button aria-label="یک دقیقه کمتر">−</button></div>
+    <footer><button class="ok">تأیید</button><button class="cancel">انصراف</button><button class="clear">پاک کردن</button></footer>`;
+  const q=s=>pop.querySelector(s),face=q('.face'),[hours,mins,am,pm]=pop.querySelectorAll('button');
+  q('h2').textContent='انتخاب '+field.closest('label').firstChild.textContent.trim();
+  const pressed=(b,v)=>b.setAttribute('aria-pressed',String(v));
+  const nums=Array.from({length:12},(_,i)=>{
+    const b=document.createElement('button'),angle=i*Math.PI/6;
+    b.style.left=(50+37*Math.sin(angle))+'%';b.style.top=(50-37*Math.cos(angle))+'%';
+    b.onclick=()=>{if(minute)m=i*5;else{h=h-h%12+i;minute=true}paint()};
+    face.append(b);return b
+  });
+  function paint(){
+    hours.textContent=faNumStr(pad(h%12||12));mins.textContent=faNumStr(pad(m));
+    pressed(hours,!minute);pressed(mins,minute);pressed(am,h<12);pressed(pm,h>=12);
+    q('.hand').style.transform='rotate('+(minute?m*6:h%12*30)+'deg)';
+    nums.forEach((b,i)=>{b.textContent=minute?faNumStr(pad(i*5)):faNum(i||12);pressed(b,minute?m===i*5:h%12===i)});
+  }
+  hours.onclick=()=>{minute=false;paint()};mins.onclick=()=>{minute=true;paint()};
+  am.onclick=()=>{h%=12;paint()};pm.onclick=()=>{h=h%12+12;paint()};
+  face.onclick=e=>{
+    if(e.target.closest('button'))return;
+    const r=face.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+    if(Math.hypot(x,y)<r.width*.15)return;
+    const turn=Math.atan2(x,-y)/(2*Math.PI)+1;
+    if(minute)m=Math.round(turn*60)%60;else{h=h-h%12+Math.round(turn*12)%12;minute=true}paint()
+  };
+  q('.steps').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{minute=true;m=(m+(i?59:1))%60;paint()});
+  function commit(value){
+    field.value=value;pop.close();
+    for(const name of ['input','change'])field.dispatchEvent(new Event(name,{bubbles:true}))
+  }
+  q('.ok').onclick=()=>commit(pad(h)+':'+pad(m));
+  q('.cancel').onclick=()=>pop.close();
+  q('.clear').hidden=field.required;q('.clear').onclick=()=>commit('');
+  pop.onclose=()=>pop.remove();
+  pop.addEventListener('click',e=>e.stopPropagation());
+  document.body.append(pop);paint();pop.showModal()
+}
+document.addEventListener('click',e=>{
+  const trigger=e.target.closest('.dial-launch,.time-wrap input');
+  if(!trigger)return;
+  e.preventDefault();
+  const field=trigger.closest('.time-wrap').querySelector('input');
+  if(!field.disabled&&!document.getElementById('lifeDial'))openLifeDial(field)
+});
 function modal(type,date,editId,initialTime){
   const d=date||today(),editing=editId==null?null:(type==='event'?data.events:type==='note'?data.notes:data.reminders).find(x=>String(x.id)===String(editId));let title='',fields='';
   if(type==='task'){title='افزودن وظیفه';fields=`<label>عنوان وظیفه<input class="field" name="title" required maxlength="100" placeholder="مثلاً تماس با…"></label><div class="two">${jalaliDateField('date','موعد شمسی',d)}<label>اولویت<select name="priority"><option value="mid">معمولی</option><option value="high">مهم</option><option value="low">کم</option></select></label></div>`}
   else if(type==='note'){title=editing?'ویرایش یادداشت':'یادداشت جدید';fields=`<label>عنوان<input class="field" name="title" required maxlength="80" value="${esc(editing?.title||'')}" placeholder="عنوان یادداشت"></label><label>متن<textarea name="body" rows="4" required placeholder="آنچه می‌خواهی به خاطر بسپاری…">${esc(editing?.body||'')}</textarea></label>`}
   else if(type==='event'){title=editing?'ویرایش رویداد':'رویداد جدید';fields=`<label>عنوان رویداد<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="مثلاً جلسه یا قرار"></label>${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}
     <div class="event-hours">
-      <label>ساعت شروع<span class="time-wrap"><input class="field" dir="ltr" name="time" type="time" required value="${esc(editing?.time||initialTime||'09:00')}"><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
-      <label>پایان (اختیاری)<span class="time-wrap"><input class="field" dir="ltr" name="endTime" type="time" value="${esc(editing?.endTime||'')}"><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
+      <label>ساعت شروع<span class="time-wrap"><button type="button" class="dial-launch" aria-label="انتخاب ساعت شروع" aria-haspopup="dialog"></button><input tabindex="-1" class="field" dir="ltr" name="time" type="time" required value="${esc(editing?.time||initialTime||'09:00')}"><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
+      <label>پایان (اختیاری)<span class="time-wrap"><button type="button" class="dial-launch" aria-label="انتخاب پایان (اختیاری)" aria-haspopup="dialog"></button><input tabindex="-1" class="field" dir="ltr" name="endTime" type="time" value="${esc(editing?.endTime||'')}"><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label>
     </div>
     <div class="note-small" id="eventSpan" aria-live="polite"></div><div id="eventConflict" role="alert"></div>`}
-  else{title=editing?'ویرایش یادآور':'یادآور جدید';fields=`<label>عنوان یادآور<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="یادآوری برای…"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}<label>زمان<span class="time-wrap"><input class="field" name="time" type="time" value="${esc(editing?.time||'09:00')}"><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label></div>`}
+  else{title=editing?'ویرایش یادآور':'یادآور جدید';fields=`<label>عنوان یادآور<input class="field" name="title" required maxlength="100" value="${esc(editing?.title||'')}" placeholder="یادآوری برای…"></label><div class="two">${jalaliDateField('date','تاریخ شمسی',editing?.date||d)}<label>زمان<span class="time-wrap"><button type="button" class="dial-launch" aria-label="انتخاب زمان" aria-haspopup="dialog"></button><input tabindex="-1" class="field" name="time" type="time" value="${esc(editing?.time||'09:00')}"><span class="time-symbol" aria-hidden="true">${ic('clock',18)}</span></span></label></div>`}
   if(type==='event'||type==='reminder'){
     if(!editing)fields+='<label>تکرار<select name="repeatMode"><option value="">بدون تکرار</option><option value="daily">هر روز</option><option value="weekly">هر هفته در همین روز</option><option value="custom">روزهای دلخواه هفته</option></select></label>'+
       '<div id="repeatOptions" hidden><div id="weekChoices" hidden>'+['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map((day,i)=>'<label><input type="checkbox" name="repeatDay" value="'+i+'">'+day+'</label>').join('')+'</div>'+
