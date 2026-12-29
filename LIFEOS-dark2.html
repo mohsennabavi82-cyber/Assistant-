@@ -693,6 +693,12 @@ window.lifePhase('boot');
 #settings .bio>div{max-width:100%;overflow-wrap:anywhere}
 #settings .portrait{font-weight:700;line-height:1}
 #settings .portrait.offline:after{background:#a6a8c1}
+#settings button.portrait{color:white;padding:0;cursor:pointer}
+#settings .portrait img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
+#settings .portrait:before{content:'+';position:absolute;bottom:-4px;right:-5px;width:25px;height:25px;display:grid;place-items:center;z-index:1;border:2px solid #22224b;border-radius:50%;font:19px/1 Arial;background:#795aff;color:white}
+.photo-dialog{margin:auto;padding:22px;text-align:center;max-width:350px}
+.photo-dialog img{width:min(190px,65vw);border-radius:50%;border:3px solid #937dff}
+.photo-dialog p{margin:14px 0}
 #settings .bio .member{font-size:10px;color:#b9b5ed}
 #settings .stat{min-width:0;justify-content:center;overflow-wrap:anywhere}
 #settings details+details{border-top:1px solid #aca3ff1c}
@@ -1135,7 +1141,7 @@ const nowD=new Date();const tj=g2j(nowD.getFullYear(),nowD.getMonth()+1,nowD.get
 let jm={y:tj[0],m:tj[1]};
 let selDay=today();
 let current='dashboard',tq='',tf='all',nq='';
-window.lifeosResetView=()=>{current='dashboard';tq=nq='';tf='all';document.getElementById('globalSearch').value='';nav();window.scrollTo(0,0)};
+window.lifeosResetView=()=>{document.querySelector('.photo-dialog')?.close();current='dashboard';tq=nq='';tf='all';document.getElementById('globalSearch').value='';nav();window.scrollTo(0,0)};
 function monthInfo(month=jm){const g=j2g(month.y,month.m,1);const first=new Date(Date.UTC(g[0],g[1]-1,g[2],12));const ny=month.m===12?month.y+1:month.y,nm=month.m===12?1:month.m+1;const n=j2g(ny,nm,1);const next=new Date(Date.UTC(n[0],n[1]-1,n[2],12));return{first,len:Math.round((next-first)/864e5),start:(first.getUTCDay()+1)%7}}
 function miniDays(month){
   const T=today();
@@ -1164,7 +1170,7 @@ function nav(){
   document.getElementById('mobileItems').innerHTML=NAV.filter(([id])=>id!=='settings').map(([id,icon,,short])=>`<button class="${current===id?'active':''}" data-view="${id}">${ic(icon,20)}${short}</button>`).join('');
 }
 function setView(id){current=id;window.applyLifeosCloudData=(d)=>{alertReady=true;data=d;['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});render()}; nav();render(true);window.scrollTo({top:0,behavior:'smooth'})}
-window.lifeosSetDisplayName=(name)=>{USER=String(name||'دوست').trim().slice(0,60)||'دوست';const u=document.getElementById('uname'),a=document.getElementById('avatar'),g=document.querySelector('.hero-text h2'),n=document.getElementById('settingsName');if(u)u.textContent=USER;if(a)a.textContent=USER.charAt(0);if(g)g.innerHTML=`سلام <bdi>${esc(USER)}</bdi>! 👋`;if(n)n.value=USER;const bio=document.querySelector("#settings .bio");if(bio){bio.querySelector("h3").textContent=USER;bio.querySelector(".portrait").textContent=Array.from(USER)[0]}};
+window.lifeosSetDisplayName=(name)=>{USER=String(name||'دوست').trim().slice(0,60)||'دوست';const u=document.getElementById('uname'),a=document.getElementById('avatar'),g=document.querySelector('.hero-text h2'),n=document.getElementById('settingsName');if(u)u.textContent=USER;if(a)a.textContent=USER.charAt(0);if(g)g.innerHTML=`سلام <bdi>${esc(USER)}</bdi>! 👋`;if(n)n.value=USER;const bio=document.querySelector("#settings .bio");if(bio){bio.querySelector("h3").textContent=USER;bio.querySelector(".portrait span").textContent=Array.from(USER)[0]}};
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2300)}
 
 /* ---------- components ---------- */
@@ -1518,6 +1524,45 @@ function aboutPage(){
  '<footer dir="ltr"><strong>LIFEOS+</strong><br>Designed &amp; Developed by <strong>Mohsen Nabavi</strong><br>Made with 💜 in Iran<br>© 2026 LIFEOS</footer>';
 }
 const portraitThemes=['linear-gradient(145deg,#38ccff,#8364ff 65%,#ba79ff)','linear-gradient(145deg,#1ddacf,#1264b9)','linear-gradient(145deg,#ff9485,#ac3c9b)','linear-gradient(145deg,#fcba57,#ce5d36)'];
+function photoKey(uid){return 'lifeos:photo:'+uid}
+function readPhoto(uid){
+  if(!uid)return '';
+  try{const v=localStorage.getItem(photoKey(uid));return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v||'')?v:''}catch{return ''}
+}
+function refreshPortrait(){
+  const photo=readPhoto(window.lifeosUser?.id),btn=document.querySelector('#settings .portrait');
+  if(!btn)return;
+  btn.querySelector('img')?.remove();
+  if(photo){const img=new Image();img.alt='';img.src=photo;btn.append(img)}
+  document.getElementById('removePortrait').hidden=!photo;
+}
+async function previewPhoto(file,uid){
+  if(!file||!uid||uid!==window.lifeosUser?.id)return;
+  if(!file.type.startsWith('image/')||file.type==='image/svg+xml'||file.size>25*1024*1024)return toast('یک عکس تا ۲۵ مگابایت انتخاب کن.');
+  const url=URL.createObjectURL(file);
+  try{
+    const img=new Image();img.src=url;await img.decode();
+    if(uid!==window.lifeosUser?.id||current!=='settings')return;
+    const canvas=document.createElement('canvas'),side=Math.min(img.naturalWidth,img.naturalHeight);
+    canvas.width=canvas.height=Math.min(384,side);
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#191941';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,canvas.width,canvas.height);
+    const photo=canvas.toDataURL('image/jpeg',.87);
+    if(!photo.startsWith('data:image/jpeg;base64,'))throw Error();
+    const box=document.createElement('dialog');box.className='modal photo-dialog';box.setAttribute('aria-label','عکس پروفایل');
+    box.innerHTML='<h2>عکس پروفایل</h2><img alt="پیش‌نمایش عکس"><p class="note-small">عکس فقط روی این دستگاه برای حساب شما ذخیره می‌شود.</p><button class="btn btn-primary">ذخیره عکس</button> <button class="btn btn-ghost">انصراف</button>';
+    box.querySelector('img').src=photo;
+    box.onclose=()=>box.remove();
+    box.querySelector('.btn-ghost').onclick=()=>box.close();
+    box.querySelector('.btn-primary').onclick=()=>{
+      box.close();
+      if(window.lifeosUser?.id!==uid||current!=='settings')return;
+      try{localStorage.setItem(photoKey(uid),photo);refreshPortrait();toast('عکس پروفایل ذخیره شد.')}catch{toast('فضای کافی برای ذخیرهٔ عکس وجود ندارد.')}
+    };
+    document.body.append(box);box.showModal();
+  }catch{toast('این عکس باز نشد. یک عکس دیگر انتخاب کن.')}
+  finally{URL.revokeObjectURL(url)}
+}
 function profileRow(icon,title,color,body,status=''){
   return `<details><summary class="rowP"><span class="badgeP" style="color:${color}">${ic(icon,19)}</span>${title}<span class="statusP">${status}</span>${ic('chevL',15)}</summary><div class="profile-body">${body}</div></details>`
 }
@@ -1531,12 +1576,12 @@ function settingsPage(){
   let theme=0;
   try{theme=Number(localStorage.getItem('lifeos:portrait:'+user.id))||0}catch{}
   if(!portraitThemes[theme])theme=0;
-  const appearance='رنگ تصویر پروفایل در این دستگاه<div>'+portraitThemes.map((bg,i)=>`<button class="swatch" data-portrait="${i}" aria-label="${['بنفش','فیروزه‌ای','صورتی','نارنجی'][i]}" aria-pressed="${i===theme}" style="background:${bg}"></button>`).join('')+'</div>';
+  const appearance='<button class="btn btn-ghost" id="removePortrait" hidden>حذف عکس پروفایل</button><div>رنگ تصویر پروفایل در این دستگاه</div><div>'+portraitThemes.map((bg,i)=>`<button class="swatch" data-portrait="${i}" aria-label="${['بنفش','فیروزه‌ای','صورتی','نارنجی'][i]}" aria-pressed="${i===theme}" style="background:${bg}"></button>`).join('')+'</div>';
   const account=`<p class="note-small">اطلاعات هر حساب جداگانه نگهداری می‌شود. خروج از حساب، داده‌های ذخیره‌شده را حذف نمی‌کند.</p><button class="btn btn-ghost" type="button" data-change-password>تغییر گذرواژه</button> <button class="btn btn-ghost" type="button" data-logout>خروج از حساب</button>`;
   const telegram=`<p class="note-small">حساب LIFEOS را امن و موقت به چت تلگرام خود پیوند بده تا ربات بتواند کارها و یادآورها را با همین حساب همگام کند.</p><button class="btn btn-primary" type="button" onclick="window.connectLifeosTelegram?.()">اتصال به @MassistantNbot</button><div id="telegramStatus" style="margin-top:12px"></div>`;
   return `<div class="preview p2"><h2>پروفایل من<button type="button" class="edit" aria-expanded="false" aria-controls="profileEdit" data-edit-profile>${ic('edit',14)}ویرایش پروفایل</button></h2>
   <div class="panel edit-area" id="profileEdit" hidden><form id="settingsForm" class="form-grid"><label>نام نمایشی<input class="field" id="settingsName" maxlength="60" required value="${esc(USER)}" placeholder="نامی که در برنامه دیده می‌شود"></label><label>ایمیل حساب<input class="field" value="${esc(email)}" readonly></label><div class="form-actions"><button class="btn btn-primary">ذخیره تغییرات</button></div></form><p class="note-small" id="settingsStatus" aria-live="polite"></p></div>
-  <div class="bio"><div class="portrait ${navigator.onLine?'':'offline'}" style="background:${portraitThemes[theme]}" aria-hidden="true">${esc(Array.from(name)[0])}</div>
+  <div class="bio"><button type="button" class="portrait ${navigator.onLine?'':'offline'}" style="background:${portraitThemes[theme]}" aria-label="انتخاب عکس پروفایل از گالری"><span>${esc(Array.from(name)[0])}</span></button><input id="portraitPicker" type="file" accept="image/*" hidden>
   <div><h3 dir="auto">${esc(name)}</h3><small dir="ltr">${esc(email)}</small>
   ${Number.isFinite(joined)?'<span class="member">عضو از '+new Intl.DateTimeFormat('fa-IR-u-ca-persian',{day:'numeric',month:'long',year:'numeric'}).format(joined)+'</span>':''}</div></div>
   <div class="stats">${stats}</div><div class="panel">
@@ -1556,6 +1601,22 @@ function render(anim){
   el.classList.toggle('anim',!!anim);
   const clockView=el.querySelector('.hour-scroll');
   if(clockView)clockView.scrollTop=Number(clockView.dataset.scroll);
+  if(current==='settings'){
+    refreshPortrait();
+    const uid=window.lifeosUser?.id,picker=document.getElementById('portraitPicker');
+    document.querySelector('#settings .portrait').onclick=()=>{
+      if(/Android/i.test(navigator.userAgent)&&/^(alerts-[1-4]|20261130-settings-order)$/.test(new URLSearchParams(location.search).get('appVersion'))){
+        toast('برای انتخاب عکس، LIFEOS+ را به‌روزرسانی کن.');
+        document.querySelector('[data-check-update]')?.click();return
+      }
+      picker.value='';picker.click()
+    };
+    picker.onchange=()=>previewPhoto(picker.files[0],uid);
+    document.getElementById('removePortrait').onclick=()=>{
+      if(!uid||window.lifeosUser?.id!==uid)return;
+      try{localStorage.removeItem(photoKey(uid));refreshPortrait();toast('عکس پروفایل حذف شد.')}catch{toast('حذف عکس انجام نشد.')}
+    };
+  }
   if(current==='tasks')tasksRender();
   if(current==='notes')notesRender();
   if(current==='analytics')void loadSmartSuggestion();
