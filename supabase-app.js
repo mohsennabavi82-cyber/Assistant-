@@ -1,4 +1,5 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
+import './lifeos-sdk-2.57.0.js';
+const {createClient}=globalThis.supabase;
 import { supabaseUrl, supabasePublishableKey } from "./supabase-config.js";
 
 const supabase = createClient(supabaseUrl, supabasePublishableKey);
@@ -27,7 +28,11 @@ let saveTimer;
 const emptyDashboard = () => ({ tasks: [], notes: [], events: [], reminders: [], activity: [] });
 
 window.lifeosSignOut = async () => {
-  await flush(state);
+  if(state?.pending){
+    if(!navigator.onLine)throw Error('برای خروج، ابتدا به اینترنت وصل شو تا تغییرات ذخیره شوند.');
+    await flush(state);
+    if(state?.pending)throw Error('هنوز تغییر ذخیره‌نشده داری.')
+  }
   const { error } = await supabase.auth.signOut({scope:'local'});
   if (error) {
     errorBox.textContent = error.message;
@@ -90,80 +95,151 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 window.lifeosSyncInfo=()=>state&&state.id===window.lifeosUser?.id?{at:state.at,pending:!!state.pending}:null;
 const announceSync=()=>window.dispatchEvent(new Event('lifeos-sync'));
-function cache(s){
+function snapshot(s){
   if(state!==s)return;
-  try {localStorage.setItem(key(s.id),JSON.stringify({data:s.base,versions:s.versions}));} catch {}
+  try{
+    localStorage.setItem(key(s.id),JSON.stringify({data:s.base,versions:s.versions,at:s.at,pending:s.pending||null}));
+    s.full=false;
+  }catch{s.full=true}
+}
+function valid(d){return fields.every(k=>Array.isArray(d?.[k]))}
+function readLocal(id){
+  try{
+    const c=JSON.parse(localStorage.getItem(key(id)));
+    if(c?.versions&&valid(c.data)&&(!c.pending||valid(c.pending)))return c
+  }catch{}
+  return null
+}
+function notice(s){
+  if(state!==s)return;
+  let box=document.getElementById('lifeosSaveNotice');
+  const msg=s?.full?'فضای دستگاه کافی نیست. تا ذخیره در سرور برنامه را نبند.':
+    s?.conflict?'تغییر هم‌زمان پیدا شد. موارد متفاوت حفظ شدند. برای بستن بزن.':
+    s?.error?'همگام‌سازی انجام نشد. برای تلاش دوباره بزن.':
+    s&&(!navigator.onLine||s.offline)?(s.pending?'آفلاین · تغییرات روی گوشی ذخیره شد':'آفلاین · نمایش آخرین اطلاعات دستگاه'):'';
+  if(!msg){box?.remove();return}
+  if(!box){
+    box=document.createElement('button');box.id='lifeosSaveNotice';
+    box.setAttribute('role','status');
+    box.style.cssText='position:fixed;bottom:calc(82px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:8px 14px;background:#232c53;color:#defaff;border:1px solid #7588c6;border-radius:16px;z-index:9999;font:inherit;font-size:12px';
+    document.body.append(box)
+  }
+  box.textContent=msg;
+  box.onclick=()=>{if(s.conflict){s.conflict=false;notice(s)}else resumeSync()}
 }
 async function sync(id,known,patch={}){
   const {data,error}=await supabase.rpc('lifeos_sync',{p_user:id,p_known:known,p_patch:patch});
   if(error)throw error;
   return data;
 }
-function saveNotice(s,err){
-  let box=document.getElementById('lifeosSaveNotice');
-  if(!err){box?.remove();return}
-  if(!box){
-    box=document.createElement('button');box.id='lifeosSaveNotice';
-    box.style.cssText='position:fixed;bottom:80px;right:5%;max-width:90%;padding:12px;background:#502641;color:white;z-index:99999;border-radius:12px';
-    document.body.append(box);
+function mergeOffline(s,base,local,remote){
+  const out={...remote};
+  for(const k of fields){
+    if(equal(base[k],local[k]))continue;
+    if(equal(base[k],remote[k])){out[k]=local[k];continue}
+    const index=rows=>new Map(rows.map(x=>[String(x.id),x]));
+    const old=index(base[k]),mine=index(local[k]),server=index(remote[k]);
+    const rows=[];
+    for(const [id,x] of mine){
+      const o=old.get(id),r=server.get(id);
+      if(equal(x,r)||equal(o,r)){rows.push(x);continue}
+      if(equal(x,o)){if(r)rows.push(r);continue}
+      if(k==='activity'){rows.push(x);continue}
+      if(o&&r){
+        const merged={...r};let clash=false;
+        for(const f of new Set([...Object.keys(x),...Object.keys(o)])){
+          if(equal(x[f],o[f]))continue;
+          if(!equal(r[f],o[f])&&!equal(x[f],r[f])){clash=true;break}
+          if(f in x)merged[f]=x[f];else delete merged[f]
+        }
+        if(!clash){rows.push(merged);continue}
+      }
+      if(r)rows.push(r);
+      rows.push({...x,id:Date.now()+Math.floor(Math.random()*1000000),title:(x.title||'')+' (نسخهٔ آفلاین)'});
+      s.conflict=true
+    }
+    for(const [id,r] of server){
+      if(mine.has(id))continue;
+      if(!old.has(id)||!equal(old.get(id),r)){
+        rows.push(r);if(old.has(id)&&k!=='activity')s.conflict=true
+      }
+    }
+    out[k]=k==='activity'?rows.sort((a,b)=>b.ts-a.ts).slice(0,30):rows
   }
-  box.textContent=err.message?.includes('lifeos_conflict')?
-    'این بخش در دستگاه دیگری تغییر کرده. تغییرات این صفحه ذخیره نشد. قبل از باز کردن دوباره، تغییراتت را کپی کن.':
-    'ذخیره انجام نشد. برای تلاش دوباره بزن.';
-  box.onclick=()=>flush(s).catch(()=>{});
+  return out
 }
-function flush(s){
+function reconcile(s,result){
+  const remote={...s.base,...result.changes};
+  const shown=s.pending||s.base;
+  const merged=s.pending?mergeOffline(s,s.base,s.pending,remote):remote;
+  s.base=remote;s.versions=result.versions;s.pending=equal(merged,remote)?null:merged;
+  s.at=Date.now();s.offline=false;s.error=false;
+  snapshot(s);
+  if(!equal(shown,merged))window.applyLifeosCloudData?.(clone(merged))
+}
+let retryTimer;
+function flush(s,refresh=false){
   if(!s||s!==state)return Promise.resolve();
   clearTimeout(saveTimer);
   if(s.saving)return s.saving;
-  if(!s.pending)return Promise.resolve();
+  if(!navigator.onLine){s.offline=true;notice(s);return Promise.resolve()}
+  clearTimeout(retryTimer);
   s.saving=(async()=>{
-    while(s===state && s.pending){
+    let conflicts=0;
+    while(state===s){
+      if(refresh||s.offline){
+        const result=await sync(s.id,s.versions);
+        if(state!==s)return;
+        reconcile(s,result);refresh=false
+      }
       const next=s.pending;
+      if(!next)break;
       const patch=Object.fromEntries(fields.filter(k=>!equal(next[k],s.base[k])).map(k=>[k,next[k]]));
       if(Object.keys(patch).length){
         let result;
         try{result=await sync(s.id,s.versions,patch)}
         catch(err){
-          if(!err.message?.includes("lifeos_conflict")||!patch.activity)throw err;
-          const fresh=await sync(s.id,s.versions);
-          if(!fresh.changes.activity||Object.keys(patch).some(k=>k!=="activity"&&fresh.changes[k]))throw err;
-          const oldIds=new Set(s.base.activity.map(x=>String(x.id)));
-          const added=patch.activity.filter(x=>!oldIds.has(String(x.id)));
-          const ids=new Set(added.map(x=>String(x.id)));
-          patch.activity=[...added,...fresh.changes.activity.filter(x=>!ids.has(String(x.id)))].slice(0,30);
-          result=await sync(s.id,{...s.versions,activity:fresh.versions.activity},patch);
-          s.extra=patch.activity;
+          if(err.message?.includes('lifeos_conflict')&&conflicts++<2){refresh=true;continue}
+          throw err
         }
-        if(s!==state)return;
+        if(state!==s)return;
         Object.assign(s.versions,result.versions);
-        Object.assign(s.base,clone(patch));
-        s.at=Date.now();cache(s);
+        Object.assign(s.base,clone(patch));s.at=Date.now()
       }
       if(next===s.pending)s.pending=null;
-      announceSync();
-      saveNotice(s,null);
+      snapshot(s)
     }
-  })().catch(err=>{if(s===state)saveNotice(s,err);throw err}).finally(()=>{s.saving=null});
-  return s.saving;
+    if(state===s){s.error=false;s.retry=0;notice(s);announceSync()}
+  })().catch(err=>{
+    if(state===s){
+      s.offline=true;s.error=navigator.onLine;notice(s);
+      s.retry=Math.min(120000,(s.retry||2500)*2);
+      retryTimer=setTimeout(()=>{if(state===s)resumeSync()},s.retry)
+    }
+    throw err
+  }).finally(()=>{s.saving=null});
+  return s.saving
 }
-window.persistLifeosCloud = dashboardData=>{
+window.persistLifeosCloud=dashboardData=>{
   const s=state;
   if(!s||s.id!==window.lifeosUser?.id)return;
-  const copy=clone(dashboardData);
-  if(s.extra){const ids=new Set(copy.activity.map(x=>String(x.id)));copy.activity=[...copy.activity,...s.extra.filter(x=>!ids.has(String(x.id)))].sort((a,b)=>b.ts-a.ts).slice(0,30)}
-  s.pending=copy;announceSync();
+  s.pending=clone(dashboardData);snapshot(s);notice(s);announceSync();
   clearTimeout(saveTimer);
-  saveTimer=setTimeout(()=>flush(s).catch(()=>{}),250);
+  saveTimer=setTimeout(()=>flush(s).catch(()=>{}),250)
 };
-window.addEventListener('online',()=>flush(state).catch(()=>{}));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)flush(state).catch(()=>{})});
+function resumeSync(){if(state&&navigator.onLine)flush(state,true).catch(()=>{})}
+window.addEventListener('online',resumeSync);
+window.addEventListener('offline',()=>{if(state){state.offline=true;state.error=false;notice(state)}});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(state?.pending)flush(state).catch(()=>{})}
+  else if(state?.pending||state?.offline)resumeSync()
+});
 async function loadUser(user) {
   const app = document.querySelector(".app");
   if(user && state?.id===user.id){window.lifeosUser=user;return}
   const ticket=++generation;
-  if(state){try{localStorage.removeItem(key(state.id))}catch{}}
-  state=null;clearTimeout(saveTimer);saveNotice(null,null);
+  if(state&&!state.pending){try{localStorage.removeItem(key(state.id))}catch{}}
+  state=null;clearTimeout(saveTimer);clearTimeout(retryTimer);notice(null);
   window.lifeosUser = user;
   if (!user) {
     window.lifePhase('login');
@@ -182,14 +258,26 @@ async function loadUser(user) {
   if (app) app.style.visibility = "hidden";
   errorBox.textContent = "";
   try {
-    let cached;
-    try{cached=JSON.parse(localStorage.getItem(key(user.id)))}catch{}
-    if(!cached?.versions||!fields.every(k=>Array.isArray(cached?.data?.[k])))cached=null;
-    const result=await sync(user.id,cached?.versions||{});
+    const cached=readLocal(user.id);
+    let result=null;
+    if(navigator.onLine){
+      try{result=await sync(user.id,cached?.versions||{})}
+      catch(err){
+        if(!cached||(!/fetch|network|timeout|load failed|aborted/i.test(err.message)&&navigator.onLine))throw err
+      }
+    }
     if(ticket!==generation)return;
-    const base={...emptyDashboard(),...cached?.data,...result.changes};
-    state={id:user.id,base,versions:result.versions,at:Date.now()};
-    cache(state);
+    if(!result&&!cached)throw Error('برای اولین ورود به اینترنت وصل شو.');
+    state={id:user.id,base:cached?.data||emptyDashboard(),versions:cached?.versions||{},at:cached?.at||null,pending:cached?.pending||null,offline:!result};
+    if(result){
+      const remote={...state.base,...result.changes};
+      const merged=state.pending?mergeOffline(state,state.base,state.pending,remote):remote;
+      state.base=remote;state.versions=result.versions;state.pending=equal(merged,remote)?null:merged;state.at=Date.now();
+      snapshot(state)
+    }
+    const base=state.pending||state.base;
+    notice(state);
+    if(state.pending||state.offline)saveTimer=setTimeout(()=>flush(state).catch(()=>{}),500);
     const displayName = String(user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "دوست").trim();
     window.lifeosDisplayName = displayName;
     window.lifeosSetDisplayName?.(displayName);
@@ -359,12 +447,21 @@ byId('resetForm').onsubmit=async e=>{
     msg.textContent=err?.code==='same_password'?'رمز جدید باید با رمز قبلی متفاوت باشد.':'رمز ذخیره نشد. رمز قوی‌تری انتخاب کن یا دوباره وارد حساب شو.';
   }finally{changing=false;byId('resetSave').disabled=false}
 };
+// An expired session may wait for a token refresh. Only reopen an existing local dashboard offline.
+if(!navigator.onLine&&!recovering&&!brokenLink){
+  try{
+    const authKey='sb-'+new URL(supabaseUrl).hostname.split('.')[0]+'-auth-token';
+    const u=JSON.parse(localStorage.getItem(authKey))?.user;
+    if(u?.id&&readLocal(u.id)&&!sessionStorage.getItem('lifeReset'))void loadUser(u)
+  }catch{}
+}
 supabase.auth.onAuthStateChange((event,session)=>{
   const user=session?.user;
   if(event==='SIGNED_OUT'){
     endReset();clearLogin();void loadUser(null);return;
   }
   if(verifying&&user)return;
+  if(event==='INITIAL_SESSION'&&!user&&!navigator.onLine&&state?.offline)return;
   if(!user){
     if(recovering&&event==='INITIAL_SESSION')recovering=false;
     void loadUser(null);
