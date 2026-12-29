@@ -564,6 +564,13 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 :is(#repeatLaunch,#priorityLaunch) svg{color:#c5bbff}
 :is(#repeatLaunch,#priorityLaunch) svg:last-child{margin-right:auto}
 #lifePriority footer{margin-top:18px}
+#settings #phoneLeadLaunch{display:flex;align-items:center;gap:9px;width:100%;height:auto;min-height:46px;padding:10px 12px;color:var(--ink);background:#101337a8;border:1px solid var(--line);border-radius:12px;font-size:calc(13px * var(--fontFactor,1))}
+#phoneLeadLaunch svg{color:#b4adff;flex:none}
+#phoneLeadLaunch svg:last-child{margin-right:auto}
+#lifePriority.phone-lead .modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#lifePriority.phone-lead .modes button{min-height:49px;gap:5px;padding:8px;font-size:calc(13px * var(--fontFactor,1))}
+#lifePriority.phone-lead .modes span{flex:none}
+@media(max-width:350px){#lifePriority.phone-lead .modes{grid-template-columns:1fr}}
 #lifePriority .modes button{min-height:56px}
 [data-rank=high]{--rank-color:#ff8fa0}
 [data-rank=mid]{--rank-color:#f6c256}
@@ -1096,6 +1103,15 @@ function bindNotifications(){
       }catch{ready=false;slot.textContent='دریافت تنظیمات ممکن نشد. برای تلاش دوباره این بخش را ببند و باز کن.';return}
       if(!panel.isConnected||uid!==window.lifeosUser?.id)return;
       slot.innerHTML=notificationForm(p,phone);
+      if(phone){
+        const field=slot.querySelector('select[name=lead]'),launch=document.createElement('button');
+        field.style.display='none';
+        launch.type='button';launch.id='phoneLeadLaunch';launch.className='field';
+        launch.setAttribute('aria-haspopup','dialog');
+        launch.innerHTML=ic('clock',18)+esc(field.selectedOptions[0].text)+ic('chevL',16);
+        field.after(launch);
+        launch.onclick=()=>openOptionPicker(field.form,true)
+      }
       const form=slot.querySelector('form'),f=form.elements,status=form.querySelector('[role=status]'),error=form.querySelector('[role=alert]'),save=form.querySelector('[type=submit]');
       function values(){
         return Object.fromEntries(Object.keys(alertDefaults(phone)).map(k=>[k,k==='lead'?+f[k].value:f[k].type==='checkbox'?f[k].checked:f[k].value]))
@@ -2022,7 +2038,7 @@ function settingsPage(){
   ${Number.isFinite(joined)?'<span class="member">عضو از '+new Intl.DateTimeFormat('fa-IR-u-ca-persian',{day:'numeric',month:'long',year:'numeric'}).format(joined)+'</span>':''}</div></div>
   <div class="stats">${stats}</div><div class="panel">
   ${profileRow('spark','شخصی‌سازی ظاهر','#ba99ff',appearance)}
-  ${profileRow('settings','تنظیمات دستیار','#56dcf9','ساعت شروع و پایان روز و مدت تمرکز را در برنامه‌ریز روزانه تنظیم کن.<br><button class="btn btn-ghost" data-profile-plan>تنظیم برنامهٔ روز</button>')}
+
   ${profileRow('telegram','اتصال ربات تلگرام','#54bcff',telegram)}
   ${phoneCard()}
   ${profileRow('bars','مدیریت اطلاعات','#63e3c9',infoPanel()+'روزهای فعالیت اخیر از تاریخ‌های متفاوت در ۳۰ فعالیت آخر حساب محاسبه می‌شود. تعداد وظایف و رویدادها بر اساس موارد موجود است.<div>'+[['tasks','وظایف'],['notes','یادداشت‌ها'],['events','رویدادها'],['reminders','یادآورها']].map(([key,title])=>'<button class="btn btn-ghost" data-view="'+(['events','reminders'].includes(key)?'calendar':key)+'">'+title+' · '+faNum(data[key].length)+'</button>').join(' ')+'</div>')}
@@ -2593,12 +2609,16 @@ function priorityLabel(rank){
   const level={high:3,mid:2,low:1}[rank];
   return `<i class="rank-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">${[0,1,2].map(i=>`<rect x="${2+i*6}" y="${12-i*5}" width="4" height="${6+i*5}" rx="1.5" opacity="${i<level?1:.22}"/>`).join('')}</svg></i>${PRI[rank]}`
 }
-function openPriority(entry){
-  const field=entry.elements.priority,launch=entry.querySelector('#priorityLaunch');
+function openPriority(entry){openOptionPicker(entry,false)}
+function openOptionPicker(entry,phoneLead){
+  const field=phoneLead?entry.elements.lead:entry.elements.priority,launch=entry.querySelector(phoneLead?'#phoneLeadLaunch':'#priorityLaunch');
+  const choices=phoneLead?Array.from(field.options,o=>o.value):Object.keys(PRI);
+  const label=rank=>phoneLead?esc(Array.from(field.options).find(o=>o.value===rank).text):priorityLabel(rank);
   let chosen=field.value;
   const pop=document.createElement('dialog');
   pop.id='lifePriority';pop.className='modal';pop.setAttribute('aria-labelledby','priorityTitle');
-  pop.innerHTML=`<h2 id="priorityTitle">انتخاب اولویت</h2><div class="modes">${Object.keys(PRI).map(rank=>`<button type="button" data-rank="${rank}" aria-pressed="${rank===chosen}">${priorityLabel(rank)}<span>${ic('check',15)}</span></button>`).join('')}</div>
+  if(phoneLead)pop.classList.add('phone-lead');
+  pop.innerHTML=`<h2 id="priorityTitle">${phoneLead?'یادآوری اضافه قبل از رویداد':'انتخاب اولویت'}</h2><div class="modes">${choices.map(rank=>`<button type="button" data-rank="${rank}" aria-pressed="${rank===chosen}">${label(rank)}<span>${ic('check',15)}</span></button>`).join('')}</div>
     <footer><button class="ok">تأیید</button><button class="cancel">انصراف</button></footer>`;
   pop.onclick=e=>{
     e.stopPropagation();
@@ -2609,8 +2629,9 @@ function openPriority(entry){
       return
     }
     if(b.matches('.ok')){
-      field.value=chosen;launch.dataset.rank=chosen;
-      launch.innerHTML=priorityLabel(chosen)+ic('chevL',16)
+      field.value=chosen;if(!phoneLead)launch.dataset.rank=chosen;
+      launch.innerHTML=(phoneLead?ic('clock',18):'')+label(chosen)+ic('chevL',16);
+      if(phoneLead)field.dispatchEvent(new Event('change',{bubbles:true}))
     }
     pop.close()
   };
@@ -2894,9 +2915,7 @@ document.addEventListener('click',e=>{
     document.querySelectorAll('#settings .swatch').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));
     try{localStorage.setItem('lifeos:portrait:'+window.lifeosUser.id,String(idx))}catch{toast('رنگ فقط تا بستن صفحه حفظ می‌شود.')}return
   }
-  if(c('#settings [data-profile-plan]')){
-    setView('analytics');document.getElementById('dailyPlannerForm')?.scrollIntoView({block:'center'});return
-  }
+
   if(el=c('[data-view]')){
     if(el.dataset.view==='about'&&current!=='about')aboutFrom=current;
     setView(el.dataset.view);
