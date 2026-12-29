@@ -399,6 +399,26 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 .jalali-date-display{direction:ltr;text-align:center;font-variant-numeric:tabular-nums}
 .jalali-date-toggle,.time-symbol{position:absolute;left:7px;top:24px;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:10px;color:#c5bbff;background:rgba(124,92,255,.15);border:1px solid #aa99ff28}
 .time-symbol{pointer-events:none}
+#settings .notify{display:grid;gap:12px;padding:12px 0}
+#settings .notify fieldset{min-width:0;margin:0;padding:0;border:0;display:grid;gap:10px}
+#settings .notify label.toggle{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--ink);gap:8px}
+#settings .notify .switch{appearance:none;display:block;width:44px;height:26px;margin:0;flex:none;background:#494969;padding:3px;border-radius:20px;cursor:pointer}
+#settings .notify .switch:checked{background:var(--p1)}
+#settings .notify .switch:before{content:'';display:block;width:20px;height:20px; background:white;border-radius:50%}
+#settings .notify .switch:checked:before{margin-right:18px}
+#settings .notify .field{height:48px;min-width:0}
+#settings .notify .time-wrap input{margin:0;text-align:center;padding-left:44px}
+#settings .notify .times{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:10px}
+#settings .notify-channel{display:block;color:var(--ink);border:1px solid var(--line);border-radius:16px;margin:10px 0;padding:0 12px;background:#0b0c273d}
+#settings .notify-channel summary{display:flex;align-items:center;gap:9px;padding:12px 0;font-weight:600}
+#settings .notify-channel summary svg:first-child{color:#8edfff}
+#settings .notify-channel summary svg:last-child{margin-right:auto;transform:none}
+#settings .notify-channel[open] summary svg:last-child{transform:rotate(-90deg)}
+#settings .notify [role=status]{color:#8ee9fa;font-size:12px}
+#settings .notify [role=alert]{color:#ffb0bf;font-size:12px}
+#settings .notify .dial-launch{margin:0}
+#settings .notify .btn{width:100%;margin:0}
+#settings .notify [hidden],#settings .notify :is([role=status],[role=alert]):empty{display:none!important}
 @media(max-width:400px){#entryForm .event-hours{grid-template-columns:1fr}.modal:has(#entryForm) .modal-inner{padding:18px}}
 .jalali-date-toggle:hover{background:rgba(124,92,255,.28);color:#fff}
 #lifeDate .chosen-date{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:#7655ff29;border:1px solid #967dff66;border-radius:14px;color:#f6f5ff;font-size:calc(16px * var(--fontFactor,1))}
@@ -912,30 +932,131 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMon
 const emptyData=()=>({tasks:[],notes:[],events:[],reminders:[],activity:[]});
 let data=emptyData();
 let alertPort,alertReady=false,alertStatus='',lastAlerts;
-function syncAlerts(){
-  if(!alertPort||!alertReady)return;
-  const rows=[];
-  if(window.lifeosUser)for(const kind of ['events','reminders']){
-    for(const x of data[kind]){
+const alertDefaults=phone=>({enabled:true,events:true,reminders:true,morning:!phone,evening:!phone,morning_at:'08:00',evening_at:'21:00',lead:0,quiet:false,quiet_from:'22:00',quiet_to:'07:00'});
+const phoneKey=uid=>'lifeos:alerts:'+uid;
+function phonePrefs(uid){
+  try{return {...alertDefaults(true),...JSON.parse(localStorage.getItem(phoneKey(uid))||'{}')}}catch{return alertDefaults(true)}
+}
+function quietAt(p,t){return p.quiet&&(p.quiet_from<p.quiet_to?t>=p.quiet_from&&t<p.quiet_to:t>=p.quiet_from||t<p.quiet_to)}
+function deviceRows(p,src,now){
+  if(!p.enabled)return [];
+  const rows=[],pad=n=>String(n).padStart(2,'0'),ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  function add(at,key,label,title){
+    if(!Number.isFinite(at)||at<=now)return;
+    const d=new Date(at);
+    if(!quietAt(p,pad(d.getHours())+':'+pad(d.getMinutes())))rows.push({at,key,label,title:String(title||'').slice(0,500)})
+  }
+  for(const kind of ['events','reminders']){
+    if(!p[kind])continue;
+    for(const x of src[kind]){
       if(!x.date||!x.time||x.done)continue;
       const at=Date.parse(x.date+'T'+x.time);
-      if(Number.isFinite(at))rows.push({at,key:kind+'-'+x.id,label:kind==='events'?'رویداد':'یادآور',title:String(x.title||'').slice(0,500)});
+      add(at,kind+'-'+x.id,kind==='events'?'رویداد':'یادآور',x.title);
+      if(kind==='events'&&p.lead)add(at-p.lead*60000,'early-'+x.id,'رویداد پیش رو',x.title+' · ساعت '+faNumStr(x.time))
     }
   }
+  if(p.morning||p.evening){
+    const d=new Date(now);d.setHours(12,0,0,0);
+    const list=[...src.tasks,...src.events,...src.reminders].filter(x=>!x.done);
+    for(let i=0;i<30;i++,d.setDate(d.getDate()+1)){
+      const day=ymd(d);
+      if(p.morning){
+        const items=list.filter(x=>x.date===day).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+        add(Date.parse(day+'T'+p.morning_at),'morning-'+day,'برنامهٔ امروز',items.length?items.map(x=>(x.time?faNumStr(x.time)+' · ':'')+x.title).join('\n'):'برنامه‌ای برای امروز ثبت نشده.')
+      }
+      if(p.evening){
+        const done=src.activity.filter(a=>a.type==='done'&&ymd(new Date(a.ts))===day);
+        add(Date.parse(day+'T'+p.evening_at),'evening-'+day,'جمع‌بندی امروز',done.length?done.map(x=>x.text).join('\n'):'کار انجام‌شده‌ای برای امروز ثبت نشده.')
+      }
+    }
+  }
+  return rows.sort((a,b)=>a.at-b.at)
+}
+function syncAlerts(){
+  if(!alertPort||!alertReady)return;
+  const uid=window.lifeosUser?.id;
+  const rows=uid?deviceRows(phonePrefs(uid),data,Date.now()):[];
   const msg=JSON.stringify(rows);
   if(lastAlerts!==msg){alertPort.postMessage(msg);lastAlerts=msg}
 }
 window.addEventListener('message',e=>{
   if(e.data!=='lifeos-alerts'||!e.ports[0]||e.source)return;
   alertPort=e.ports[0];lastAlerts=null;
-  alertPort.onmessage=ev=>{alertStatus=ev.data;if(current==='settings')render()};
+  alertPort.onmessage=ev=>{alertStatus=ev.data;const os=document.getElementById('osAlerts');if(os)os.innerHTML=phoneControls()};
   syncAlerts();
 });
-function phoneCard(){
-  if(!alertPort)return '';
+function phoneControls(){
   const enabled=alertStatus.startsWith('on '),exact=alertStatus.endsWith(' exact');
-  const update=profileRow('update','به‌روزرسانی LIFEOS','#9d93ff','<button type="button" class="btn btn-ghost" data-check-update>بررسی نسخهٔ جدید</button>');
-  return profileRow('bell','اعلان گوشی','#ffbf64','<p class="note-small">'+(enabled?'اعلان فعال است.':'اجازهٔ اعلان را در تنظیمات گوشی فعال کن.')+' '+(exact?'':'بدون دسترسی به زنگ‌ها و یادآورها ممکن است اعلان دیر برسد.')+' زمان‌ها بر اساس ساعت گوشی هستند. بعد از تغییر برنامه در تلگرام، داشبورد را دوباره باز کن.</p><button class="btn btn-primary" data-phone="test">'+(enabled?'آزمایش اعلان':'فعال کردن اعلان')+'</button> '+(exact?'':'<button class="btn btn-ghost" data-phone="exact">تنظیم زمان دقیق</button>')+'',alertStatus?(enabled?'فعال':'غیرفعال'):'')+update;
+  return !alertPort?'<p>برای تنظیم اعلان گوشی از نسخهٔ اندروید LIFEOS+ استفاده کن.</p>':
+    '<p class="note-small">'+(enabled?'اجازهٔ اعلان گوشی فعال است.':'اجازهٔ اعلان را در تنظیمات گوشی فعال کن.')+' '+(exact?'':'بدون دسترسی به زنگ‌ها و یادآورها ممکن است اعلان دیر برسد.')+'</p><button class="btn btn-ghost" data-phone="test">'+(enabled?'آزمایش اعلان':'فعال کردن اعلان')+'</button> '+(exact?'':'<button class="btn btn-ghost" data-phone="exact">تنظیم زمان دقیق</button>')
+}
+function phoneCard(){
+  const channel=(key,title,icon)=>`<details class="notify-channel" data-channel="${key}"><summary>${ic(icon,18)}${title}${ic('chevL',15)}</summary>
+  ${key==='phone'?'<div id="osAlerts">'+phoneControls()+'</div>':''}<div class="notify-slot"></div></details>`;
+  return profileRow('bell','مدیریت اعلان‌ها','#ffbf64',channel('telegram','تلگرام','telegram')+channel('phone','گوشی','bell'))+
+    (alertPort?profileRow('update','به‌روزرسانی LIFEOS','#9d93ff','<button type="button" class="btn btn-ghost" data-check-update>بررسی نسخهٔ جدید</button>'):'')
+}
+function notificationForm(p,phone){
+  const toggle=(k,label)=>`<label class="toggle">${label}<input type="checkbox" class="switch" role="switch" name="${k}" ${p[k]?'checked':''}></label>`;
+  const clock=(k,label)=>`<label>${label}<span class="time-wrap"><button type="button" class="dial-launch" aria-label="انتخاب ${label}" aria-haspopup="dialog"></button><input tabindex="-1" class="field" name="${k}" type="time" required value="${esc(p[k])}"><span class="time-symbol">${ic('clock',18)}</span></span></label>`;
+  return `<form class="notify form-grid">
+  <small>${phone?'ساعت گوشی ملاک است. گزارش‌ها برای ۳۰ روز آینده از آخرین اطلاعات برنامه ساخته می‌شوند. بعد از تغییر در تلگرام، اپ را باز کن.':'برای دریافت پیام، ربات را به حساب متصل کن. ساعت‌ها طبق منطقهٔ زمانی حساب، به‌طور پیش‌فرض تهران هستند.'}</small>
+  ${toggle('enabled',phone?'اعلان‌های این گوشی':'پیام‌های زمان‌بندی‌شدهٔ تلگرام')}
+  <fieldset>
+  ${toggle('morning','گزارش صبح')}${clock('morning_at','ساعت گزارش صبح')}
+  ${toggle('evening','گزارش شب')}${clock('evening_at','ساعت گزارش شب')}
+  ${toggle('reminders','یادآورها')}${toggle('events','اعلان شروع رویداد')}
+  <label>یادآوری اضافه قبل از رویداد<select class="field" name="lead">${[0,5,10,15,30,45,60,120].map(v=>`<option value="${v}" ${v===p.lead?'selected':''}>${v?faNum(v)+' دقیقه قبل':'بدون یادآوری اضافه'}</option>`).join('')}</select></label>
+  ${toggle('quiet','مزاحم نشوید')}
+  <div class="times">${clock('quiet_from','شروع سکوت')}${clock('quiet_to','پایان سکوت')}</div>
+  <small>در بازهٔ سکوت، اعلان‌های زمان‌بندی‌شده ارسال نمی‌شوند.</small>
+  </fieldset><div role="alert"></div><button class="btn btn-primary" type="submit">ذخیرهٔ تنظیمات ${phone?'گوشی':'تلگرام'}</button><div role="status"></div></form>`
+}
+function bindNotifications(){
+  const uid=window.lifeosUser?.id;
+  for(const panel of document.querySelectorAll('#settings .notify-channel')){
+    const phone=panel.dataset.channel==='phone',slot=panel.querySelector('.notify-slot');
+    let ready=false;
+    async function init(){
+      if(ready||!uid||(phone&&!alertPort))return;
+      ready=true;slot.textContent='در حال دریافت تنظیمات…';
+      let p;
+      try{
+        p=phone?phonePrefs(uid):{...alertDefaults(false),...await window.lifeosTelegramPrefs(uid)};
+      }catch{ready=false;slot.textContent='دریافت تنظیمات ممکن نشد. برای تلاش دوباره این بخش را ببند و باز کن.';return}
+      if(!panel.isConnected||uid!==window.lifeosUser?.id)return;
+      slot.innerHTML=notificationForm(p,phone);
+      const form=slot.querySelector('form'),f=form.elements,status=form.querySelector('[role=status]'),error=form.querySelector('[role=alert]'),save=form.querySelector('[type=submit]');
+      function values(){
+        return Object.fromEntries(Object.keys(alertDefaults(phone)).map(k=>[k,k==='lead'?+f[k].value:f[k].type==='checkbox'?f[k].checked:f[k].value]))
+      }
+      function show(){
+        const v=values();
+        status.textContent='';
+        form.querySelector('fieldset').hidden=!v.enabled;
+        for(const k of ['morning','evening'])f[k+'_at'].closest('label').hidden=!v[k];
+        form.querySelector('.times').hidden=!v.quiet;
+        f.lead.closest('label').hidden=!v.events;
+        const invalid=v.enabled&&v.quiet&&v.quiet_from===v.quiet_to;
+        save.disabled=invalid;
+        const muted=['morning','evening'].filter(k=>v[k]&&quietAt(v,v[k+'_at'])).map(k=>k==='morning'?'صبح':'شب');
+        error.textContent=invalid?'شروع و پایان سکوت باید متفاوت باشند.':v.enabled&&muted.length?'گزارش '+muted.join(' و ')+' در بازهٔ سکوت است و ارسال نمی‌شود.':''
+      }
+      form.oninput=show;form.onchange=show;show();
+      form.onsubmit=async e=>{
+        e.preventDefault();e.stopPropagation();
+        if(uid!==window.lifeosUser?.id||save.disabled)return;
+        const v=values();if(!v.enabled&&v.quiet_from===v.quiet_to)v.quiet=false;save.disabled=true;status.textContent='در حال ذخیره…';
+        try{
+          if(phone){localStorage.setItem(phoneKey(uid),JSON.stringify(v));syncAlerts()}
+          else await window.lifeosTelegramPrefs(uid,v);
+          status.textContent='تنظیمات ذخیره شد.'
+        }catch{status.textContent='ذخیره نشد. دوباره تلاش کن.'}
+        finally{save.disabled=false}
+      }
+    }
+    panel.ontoggle=()=>{if(panel.open)init()}
+  }
 }
 document.addEventListener('click',e=>{const btn=e.target.closest('[data-phone]');if(btn&&e.isTrusted)alertPort?.postMessage(btn.dataset.phone)});
 ['tasks','notes','events','reminders','activity'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});
@@ -1738,7 +1859,7 @@ function render(anim){
   const clockView=el.querySelector('.hour-scroll');
   if(clockView)clockView.scrollTop=Number(clockView.dataset.scroll);
   if(current==='settings'){
-    bindLook();
+    bindLook();bindNotifications();
     refreshPortrait();
     const uid=window.lifeosUser?.id,picker=document.getElementById('portraitPicker');
     document.querySelector('#settings .portrait').onclick=()=>{
@@ -2665,7 +2786,7 @@ window.applyLifeosCloudData=(d)=>{alertReady=true;data=d;['tasks','notes','event
 })();
 </script>
 <script defer src="./plus-update.js"></script>
-<script type="module" src="./supabase-app.js?recovery=2"></script>
+<script type="module" src="./supabase-app.js?notifications=1"></script>
 </body>
 </html>
 

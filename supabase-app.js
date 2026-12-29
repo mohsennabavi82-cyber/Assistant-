@@ -2,6 +2,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { supabaseUrl, supabasePublishableKey } from "./supabase-config.js";
 
 const supabase = createClient(supabaseUrl, supabasePublishableKey);
+window.lifeosTelegramPrefs=async(uid,values)=>{
+  if(!uid||window.lifeosUser?.id!==uid)throw Error('session');
+  const table=supabase.from('lifeos_telegram_preferences');
+  const {data,error}=await (values?table.upsert({...values,user_id:uid},{onConflict:'user_id'}).select().single():table.select().eq('user_id',uid).maybeSingle());
+  if(error||window.lifeosUser?.id!==uid)throw error||Error('session');
+  return data;
+};
 window.lifeosBulletins=async (uid,action,payload)=>{
   if(!uid||uid!==window.lifeosUser?.id)throw Error('session');
   const table=supabase.from('lifeos_bulletins');

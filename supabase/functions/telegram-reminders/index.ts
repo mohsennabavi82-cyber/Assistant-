@@ -93,12 +93,12 @@ function eveningSummary(data: Record<string, any>, date: string, timezone: strin
   return lines.join("\n");
 }
 
-type DeliveryKind = "reminder" | "event" | "morning" | "evening";
+type DeliveryKind = "reminder" | "event" | "early" | "morning" | "evening";
 
 type DueNotification = {
   user_id: string;
   chat_id: number;
-  kind: "reminder" | "event";
+  kind: "reminder" | "event" | "early";
   item_id: string;
   title: string;
   reminder_date: string;
@@ -148,17 +148,17 @@ async function mark(userId: string, reminder: Reminder, kind: DeliveryKind, time
   });
 }
 
-async function sendTelegram(chatId: number | string, reminder: Reminder, kind: "reminder" | "event" | "morning" | "evening") {
+async function sendTelegram(chatId: number | string, reminder: Reminder, kind: "reminder" | "event" | "early" | "morning" | "evening") {
   if (!BOT_TOKEN) throw new Error("TELEGRAM_BOT_TOKEN is not configured");
-  const heading = kind === "event" ? "📌 رویداد LIFEOS" : "⏰ یادآوری LIFEOS";
-  const ending = kind === "event" ? "زمان رویدادت رسیده ✨" : "وقت انجامشه 🌱";
+  const heading = kind === "early" ? "⏳ رویداد پیش رو" : kind === "event" ? "📌 رویداد LIFEOS" : "⏰ یادآوری LIFEOS";
+  const ending = kind === "early" ? `زمان شروع: ${escapeHtml(String(reminder.time || ""))}` : kind === "event" ? "زمان رویدادت رسیده ✨" : "وقت انجامشه 🌱";
   const text = kind === "morning" || kind === "evening"
     ? String(reminder.title || "").slice(0, 3800)
     : `${heading}\n\n<b>${escapeHtml(String(reminder.title || (kind === "event" ? "رویداد" : "یادآوری")))}</b>\n\n${ending}`;
   const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text, ...((kind === "reminder" || kind === "event") ? { parse_mode: "HTML" } : {}) }),
+    body: JSON.stringify({ chat_id: chatId, text, ...((kind === "reminder" || kind === "event" || kind === "early") ? { parse_mode: "HTML" } : {}) }),
   });
   const result = await response.json();
   if (!response.ok || !result?.ok) throw new Error(`Telegram send failed (${response.status})`);
