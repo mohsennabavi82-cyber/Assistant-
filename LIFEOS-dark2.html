@@ -1396,7 +1396,7 @@ const nowD=new Date();const tj=g2j(nowD.getFullYear(),nowD.getMonth()+1,nowD.get
 let jm={y:tj[0],m:tj[1]};
 let selDay=today();
 let current='dashboard',tq='',tf='all',nq='';
-window.lifeosResetView=()=>{loadLook(null);document.querySelector('.photo-dialog')?.close();current='dashboard';tq=nq='';tf='all';document.getElementById('globalSearch').value='';nav();window.scrollTo(0,0)};
+window.lifeosResetView=()=>{smartSuggestionRequest++;insightCache=insightFlight=null;loadLook(null);document.querySelector('.photo-dialog')?.close();current='dashboard';tq=nq='';tf='all';document.getElementById('globalSearch').value='';nav();window.scrollTo(0,0)};
 function monthInfo(month=jm){const g=j2g(month.y,month.m,1);const first=new Date(Date.UTC(g[0],g[1]-1,g[2],12));const ny=month.m===12?month.y+1:month.y,nm=month.m===12?1:month.m+1;const n=j2g(ny,nm,1);const next=new Date(Date.UTC(n[0],n[1]-1,n[2],12));return{first,len:Math.round((next-first)/864e5),start:(first.getUTCDay()+1)%7}}
 function miniDays(month){
   const T=today();
@@ -1669,23 +1669,49 @@ function renderDailyPlan(plan){
   const warning=plan.unplanned?`<div class="planner-warn">${faNum(plan.unplanned)} کار به‌دلیل محدودیت زمان در این برنامه جا نشد.</div>`:'';
   target.innerHTML=`<div class="planner-output"><div class="planner-summary">${fmtDate(plan.targetDate)} · ${faNum(plan.scheduled)} از ${faNum(plan.eligibleCount)} کار در برنامه جا گرفت · هر نوبت ${faNum(plan.focusMinutes)} دقیقه</div>${rows}${warning}</div>`;
 }
-let smartSuggestionRequest=0;
-async function loadSmartSuggestion(){
+let smartSuggestionRequest=0,insightCache=null,insightFlight=null;
+async function loadSmartSuggestion(force=false){
   const target=document.getElementById('smartSuggestion');if(!target)return;
   const requestId=++smartSuggestionRequest;
-  target.textContent='در حال آماده‌کردن پیشنهاد…';
+  const owner=window.lifeosUser?.id,button=document.querySelector('[data-refresh-insight]');
+  const valid=()=>requestId===smartSuggestionRequest&&window.lifeosUser?.id===owner&&document.getElementById('smartSuggestion')===target;
   const tasks=Array.isArray(data.tasks)?data.tasks:[],done=tasks.filter(t=>t.done).length,open=tasks.length-done;
   const now=today(),horizon=new Date();horizon.setDate(horizon.getDate()+7);
   const until=`${horizon.getFullYear()}-${String(horizon.getMonth()+1).padStart(2,'0')}-${String(horizon.getDate()).padStart(2,'0')}`;
   const overdue=tasks.filter(t=>!t.done&&t.date&&t.date<now).length;
   const upcoming=tasks.filter(t=>!t.done&&t.date&&t.date>=now&&t.date<=until).length;
-  const prompt=`برای کاربر LIFEOS یک پیشنهاد کوتاه، عملی و دلگرم‌کننده به فارسی بنویس. فقط از این آمار ناشناس استفاده کن و هیچ اطلاعات شخصی یا عنوان کاری فرض نکن. اگر هنوز کاری ثبت نشده، پیشنهاد بده با یک کار کوچک شروع کند. از قضاوت یا لحن سرزنش‌گر پرهیز کن. آمار: کل کارها ${tasks.length}، انجام‌شده ${done}، باز ${open}، عقب‌افتاده ${overdue}، موعددار در ۷ روز آینده ${upcoming}، یادداشت‌ها ${Array.isArray(data.notes)?data.notes.length:0}، رویدادها ${Array.isArray(data.events)?data.events.length:0}، یادآورها ${Array.isArray(data.reminders)?data.reminders.length:0}. پاسخ حداکثر سه جمله باشد.`;
-  try{
-    const result=await window.askOpenRouter(prompt);
-    if(requestId===smartSuggestionRequest&&document.getElementById('smartSuggestion'))target.textContent=result.answer;
-  }catch(err){
-    if(requestId===smartSuggestionRequest&&document.getElementById('smartSuggestion'))target.textContent=err.message||'پیشنهاد آماده نشد. دوباره تلاش کن.';
+  const due=tasks.filter(t=>!t.done&&t.date===now).length,high=tasks.filter(t=>!t.done&&t.priority==='high').length;
+  const prompt=`برای کاربر LIFEOS یک پیشنهاد کوتاه، عملی و دلگرم‌کننده به فارسی بنویس. فقط از این آمار ناشناس استفاده کن و هیچ اطلاعات شخصی یا عنوان کاری فرض نکن. اگر هنوز کاری ثبت نشده، پیشنهاد بده با یک کار کوچک شروع کند. از قضاوت یا لحن سرزنش‌گر پرهیز کن. آمار: کل کارها ${tasks.length}، انجام‌شده ${done}، باز ${open}، عقب‌افتاده ${overdue}، موعددار در ۷ روز آینده ${upcoming}، موعد امروز ${due}، مهم و باز ${high}. پاسخ حداکثر سه جمله باشد.`;
+  const local=!tasks.length?'برای امروز یک کار کوچک ثبت کن و پنج دقیقه برای اولین قدمش وقت بگذار.':
+    !open?'همهٔ کارهای ثبت‌شده را انجام داده‌ای. برای فردا یک اولویت مشخص کن و اولین قدمش را بنویس.':
+    overdue?'از بین کارهای عقب‌افتاده، اول سراغ کاری برو که تأخیرش بیشترین پیامد را دارد. ده دقیقه فقط روی همان کار تمرکز کن.':
+    due?'یکی از کارهای امروز را انتخاب کن. قبل از شروع کار بعدی، بیست دقیقه روی آن تمرکز کن.':
+    high?'اول یک کار مهم را انتخاب کن و آن را به دو قدم تقسیم کن. همین حالا فقط قدم اول را شروع کن.':
+    upcoming?'کاری را که موعدش نزدیک‌تر است به بخش‌های کوچک تقسیم کن و اولین بخش را امروز انجام بده.':
+    'یکی از کارهای باز را انتخاب کن و برای اولین قدمش یک بازهٔ ده‌دقیقه‌ای کنار بگذار.';
+  if(button)button.disabled=false;
+  if(!navigator.onLine||!open){target.textContent=local;return}
+  const key=JSON.stringify([owner,now,prompt]);
+  if(!force&&insightCache?.key===key&&Date.now()-insightCache.at<300000){target.textContent=insightCache.text;return}
+  target.textContent='در حال آماده‌کردن پیشنهاد…';
+  if(button)button.disabled=true;
+  if(insightFlight?.key!==key){
+    const flight={key};
+    flight.promise=(async()=>{
+      let timer;
+      try{
+        const result=await Promise.race([window.askOpenRouter(prompt),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),18000)})]);
+        return result?.answer?.trim()||local
+      }catch{return local}finally{clearTimeout(timer)}
+    })();
+    insightFlight=flight;
+    flight.promise.finally(()=>{if(insightFlight===flight)insightFlight=null})
   }
+  const text=await insightFlight.promise;
+  if(!valid())return;
+  insightCache={key,text,at:Date.now()};
+  target.textContent=text;
+  if(button)button.disabled=false
 }
 
 let aboutFrom='dashboard';
@@ -2955,7 +2981,7 @@ document.addEventListener('click',e=>{
   }
   if(el=c('[data-month]')){jm.m+=Number(el.dataset.month);if(jm.m>12){jm.m=1;jm.y++}if(jm.m<1){jm.m=12;jm.y--}render();enterMonth(document.querySelector(".page.active .cal-nav + div"),Number(el.dataset.month));return}
   if(el=c('[data-day]')){selDay=el.dataset.day;if(current==='dashboard')setView('calendar');else render();return}
-  if(c('[data-refresh-insight]')){void loadSmartSuggestion();return}
+  if(c('[data-refresh-insight]')){void loadSmartSuggestion(true);return}
   if(c('[data-logout]')){if(window.lifeosSignOut){void window.lifeosSignOut().then(()=>toast('از حساب خارج شدی')).catch(err=>toast(err.message||'خروج انجام نشد'))}else toast('برای خروج، ابتدا وارد حسابت شو');return}
   if(c('#bell,#desktopBell')){openBell();return}
 });

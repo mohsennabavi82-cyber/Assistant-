@@ -15,6 +15,61 @@ function response(data: unknown, status: number, origin: string | null) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
+// Keep the legacy analytics prompt working for already installed clients.
+function suggestionStats(prompt: string) {
+  if (!prompt.startsWith("برای کاربر LIFEOS یک پیشنهاد کوتاه")) return null;
+  const stats = prompt.match(/کل کارها (\d+)، انجام‌شده (\d+)، باز (\d+)، عقب‌افتاده (\d+)، موعددار در ۷ روز آینده (\d+)/);
+  if (!stats) return null;
+  const [total, done, open, late, upcoming] = stats.slice(1).map(Number);
+  const due = Number(prompt.match(/موعد امروز (\d+)/)?.[1] || 0);
+  const high = Number(prompt.match(/مهم و باز (\d+)/)?.[1] || 0);
+  return {total,done,open,late,upcoming,due,high};
+}
+
+async function suggest(stats: NonNullable<ReturnType<typeof suggestionStats>>, apiKey: string, origin: string | null) {
+  const {total,done,open,late,upcoming,due,high}=stats;
+  const fallback = !total ? "یک کار کوچک برای امروز ثبت کن. اولین قدم را طوری انتخاب کن که در پنج دقیقه بتوانی انجامش بدهی."
+    : !open ? "همهٔ کارهای ثبت‌شده را انجام داده‌ای. برای فردا فقط یک اولویت انتخاب کن و اولین قدمش را بنویس."
+    : late ? "از بین کارهای عقب‌افتاده، کاری را انتخاب کن که تأخیرش بیشترین پیامد را دارد. ده دقیقه فقط روی اولین قدم آن تمرکز کن."
+    : due ? "اول یکی از کارهایی را که امروز موعد دارند انتخاب کن. قبل از شروع کار دیگری، یک بازهٔ بیست‌دقیقه‌ای به آن اختصاص بده."
+    : high ? "یک کار مهم را انتخاب کن و اولین قدمش را در یک جمله بنویس. پانزده دقیقه فقط به همان قدم اختصاص بده."
+    : upcoming ? "از کاری شروع کن که موعدش نزدیک‌تر است. یک بخش کوچک از آن را امروز تمام کن تا روز آخر سبک‌تر باشد."
+    : "یک کار باز را انتخاب کن و برایش زمان مشخص بگذار. اگر شروعش سخت است، فقط پنج دقیقه روی آن وقت بگذار.";
+  const local = () => response({answer:fallback,model:"local-stats",sources:[]},200,origin);
+  if(!total || !open)return local();
+  const models=["nvidia/nemotron-3.5-lightning:free","openrouter/free"];
+  for(const [index,model] of models.entries()){
+    try{
+      const upstream=await fetch("https://openrouter.ai/api/v1/chat/completions",{
+        method:"POST",signal:AbortSignal.timeout(index?6500:8500),
+        headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json","X-Title":"LIFEOS"},
+        body:JSON.stringify({
+          model,max_tokens:index?2400:1600,temperature:0.35,
+          ...(index?{}:{reasoning:{enabled:false}}),
+          messages:[
+            {role:"system",content:"یک توصیهٔ عملی برای همین امروز، به فارسی روان در یک یا دو جمله و حداکثر ۴۰ کلمه بنویس. فقط متن توصیه، بدون مقدمه، عنوان، فهرست، تحلیل یا بازگویی آمار. از داده‌های موجود استفاده کن. نام کار، زمان جلسه و جزئیات ساختگی نده. یک قدم مشخص با مدت کوتاه پیشنهاد بده."},
+            {role:"user",content:`کل کارها ${total}، انجام‌شده ${done}، باز ${open}، عقب‌افتاده ${late}، موعد امروز ${due}، موعددار در هفتهٔ پیش رو ${upcoming}، مهم و باز ${high}.`}
+          ]
+        })
+      });
+      if(!upstream.ok){
+        console.warn("suggestion provider status",index,upstream.status);
+        await upstream.body?.cancel();
+        if([401,402,403,429].includes(upstream.status))break;
+        continue
+      }
+      const result=await upstream.json(),choice=result?.choices?.[0];
+      const raw=choice?.message?.content;
+      const text=(Array.isArray(raw)?raw.filter(p=>p?.type==="text").map(p=>p.text).join(" "):typeof raw==="string"?raw:"").trim();
+      if(choice?.finish_reason==="stop" && text.length>=15 && text.length<=460 && /[آ-ی]/.test(text) && !/<think|<analysis|https?:|\[.*\]\(/i.test(text)){
+        return response({answer:text.replace(/\*\*/g,""),model:result.model||model,sources:[]},200,origin)
+      }
+      console.warn("suggestion incomplete",index,choice?.finish_reason||"empty");
+    }catch{console.warn("suggestion unavailable",index)}
+  }
+  return local()
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
   if (req.method === "OPTIONS") return response({ ok: true }, 200, origin);
@@ -38,6 +93,8 @@ Deno.serve(async (req: Request) => {
     const quota=await fetch(url+"/rest/v1/rpc/lifeos_ai_allow",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({p_user:id})});
     if(!quota.ok)return response({error:"بررسی سهمیه ممکن نشد. دوباره تلاش کن."},200,origin);
     if(!await quota.json())return response({error:"سقف استفاده از هوش مصنوعی ۵ درخواست در دقیقه و ۳۰ درخواست در روز است. بعداً دوباره امتحان کن."},200,origin);
+    const stats=webSearch?null:suggestionStats(prompt);
+    if(stats)return await suggest(stats,apiKey,origin);
     const requestBody: Record<string, unknown> = {
       model: "nvidia/nemotron-3.5-lightning:free",
       max_tokens: 800,
