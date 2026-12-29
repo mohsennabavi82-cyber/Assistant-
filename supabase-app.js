@@ -88,6 +88,8 @@ const fields=Object.keys(emptyDashboard());
 const key=id=>'lifeos-v2:'+id;
 const clone=x=>JSON.parse(JSON.stringify(x));
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+window.lifeosSyncInfo=()=>state&&state.id===window.lifeosUser?.id?{at:state.at,pending:!!state.pending}:null;
+const announceSync=()=>window.dispatchEvent(new Event('lifeos-sync'));
 function cache(s){
   if(state!==s)return;
   try {localStorage.setItem(key(s.id),JSON.stringify({data:s.base,versions:s.versions}));} catch {}
@@ -136,9 +138,10 @@ function flush(s){
         if(s!==state)return;
         Object.assign(s.versions,result.versions);
         Object.assign(s.base,clone(patch));
-        cache(s);
+        s.at=Date.now();cache(s);
       }
       if(next===s.pending)s.pending=null;
+      announceSync();
       saveNotice(s,null);
     }
   })().catch(err=>{if(s===state)saveNotice(s,err);throw err}).finally(()=>{s.saving=null});
@@ -149,7 +152,7 @@ window.persistLifeosCloud = dashboardData=>{
   if(!s||s.id!==window.lifeosUser?.id)return;
   const copy=clone(dashboardData);
   if(s.extra){const ids=new Set(copy.activity.map(x=>String(x.id)));copy.activity=[...copy.activity,...s.extra.filter(x=>!ids.has(String(x.id)))].sort((a,b)=>b.ts-a.ts).slice(0,30)}
-  s.pending=copy;
+  s.pending=copy;announceSync();
   clearTimeout(saveTimer);
   saveTimer=setTimeout(()=>flush(s).catch(()=>{}),250);
 };
@@ -185,7 +188,7 @@ async function loadUser(user) {
     const result=await sync(user.id,cached?.versions||{});
     if(ticket!==generation)return;
     const base={...emptyDashboard(),...cached?.data,...result.changes};
-    state={id:user.id,base,versions:result.versions};
+    state={id:user.id,base,versions:result.versions,at:Date.now()};
     cache(state);
     const displayName = String(user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "دوست").trim();
     window.lifeosDisplayName = displayName;

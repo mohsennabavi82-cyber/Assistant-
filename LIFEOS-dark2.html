@@ -762,6 +762,14 @@ body[data-size] .task-copy,body[data-size] .profile-body{overflow-wrap:anywhere}
 #settings details[open] summary>svg{transform:rotate(-90deg)}
 #settings .profile-body{padding:0 16px 16px;line-height:1.9;color:#c0c6eb;font-size:calc(13px * var(--fontFactor,1));overflow-wrap:anywhere}
 #settings .profile-body button{margin:6px 0}
+#myInfo{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #ffffff20}
+#myInfo strong{display:block;color:inherit;margin-top:8px}
+#myInfo p{margin:4px 0 12px;font-size:.95em}
+#myInfo [hidden]{display:none}
+#myInfo [role=status],#myInfo [data-snapshot]{color:#63e3c9}
+#settings #myInfo button{max-width:100%;white-space:normal;height:auto;min-height:42px}
+#myInfo>button,#myInfo [data-actions] button,#myInfo textarea{width:100%;box-sizing:border-box}
+#myInfo textarea{height:150px;background:#0d1430;color:white;border:1px solid #6470a2;border-radius:12px;padding:10px}
 #settings .edit-area{padding:16px;margin-bottom:12px}
 #settings [hidden]{display:none!important}
 #settings .badgeP{flex:none}
@@ -1822,6 +1830,104 @@ function bindLook(){
 function profileRow(icon,title,color,body,status=''){
   return `<details><summary class="rowP"><span class="badgeP" style="color:${color}">${ic(icon,19)}</span>${title}<span class="statusP">${status}</span>${ic('chevL',15)}</summary><div class="profile-body">${body}</div></details>`
 }
+function infoPanel(){
+  return `<section id="myInfo">
+    <strong>آخرین همگام‌سازی موفق روی این دستگاه</strong>
+    <div id="syncStamp" role="status"></div>
+    <button class="btn btn-ghost" data-info="export">دریافت خروجی شخصی · TXT</button>
+    <p>نام، ایمیل، وظایف، یادداشت‌ها، رویدادها، یادآورها و فعالیت‌های اخیر</p>
+    <strong>پشتیبان چهار فهرست شخصی</strong>
+    <div data-snapshot></div>
+    <p>نسخه روی همین دستگاه می‌ماند و با پاک کردن داده‌های برنامه از بین می‌رود. فایل‌ها رمزگذاری نشده‌اند. آن‌ها را در جای امن نگه دار.</p>
+    <button class="btn btn-primary" data-info="backup">تهیهٔ پشتیبان</button>
+    <div data-actions hidden>
+      <button class="btn btn-ghost" data-info="json">دریافت فایل پشتیبان · JSON</button>
+      <button class="btn btn-ghost" data-info="restore">بازیابی موارد حذف‌شده</button>
+      <button class="btn btn-ghost" data-info="remove">حذف پشتیبان دستگاه</button>
+    </div>
+    <div role="status" data-msg></div>
+    <div data-confirm hidden><button class="btn btn-primary" data-info="yes">تأیید</button> <button class="btn btn-ghost" data-info="no">انصراف</button></div>
+    <div data-output hidden><textarea readonly dir="auto" aria-label="متن خروجی"></textarea><button class="btn btn-ghost" data-info="copy">کپی در حافظهٔ موقت</button> <button class="btn btn-ghost" data-info="close">بستن</button></div>
+  </section>`
+}
+const infoTime=ts=>new Date(ts).toLocaleString('fa-IR',{dateStyle:'medium',timeStyle:'medium'});
+function paintSync(){
+  const el=document.getElementById('syncStamp'),s=window.lifeosSyncInfo?.();
+  if(el)el.textContent=(s?.at?infoTime(s.at):'هنوز ثبت نشده')+(s?.pending?' · تغییرات ذخیره‌نشده داری':'')
+}
+window.addEventListener('lifeos-sync',paintSync);
+function bindInfo(){
+  const box=document.getElementById('myInfo'),uid=window.lifeosUser?.id;
+  if(!box||!uid)return;
+  const key='lifeos:backup:1:'+uid,q=s=>box.querySelector(s),msg=q('[data-msg]'),ask=q('[data-confirm]'),out=q('[data-output]'),area=q('textarea');
+  const lists={tasks:'وظایف',notes:'یادداشت‌ها',events:'رویدادها',reminders:'یادآورها'},keys=Object.keys(lists);
+  const current=()=>box.isConnected&&window.lifeosUser?.id===uid;
+  let action;
+  function refresh(){
+    const snap=JSON.parse(localStorage.getItem(key)||'null');
+    if(snap&&(snap.owner!==uid||snap.version!==1||!keys.every(k=>Array.isArray(snap.data?.[k]))))throw Error();
+    q('[data-snapshot]').textContent=snap?infoTime(snap.created)+' · '+faNum(keys.reduce((n,k)=>n+snap.data[k].length,0))+' مورد':'هنوز پشتیبان نگرفتی';
+    q('[data-actions]').hidden=!snap;
+    return snap
+  }
+  function deliver(content,ext){
+    if(alertPort||/; wv\)/.test(navigator.userAgent)||location.search.includes('appVersion=alerts-')){
+      out.hidden=false;area.value=content;
+      msg.textContent='در نسخهٔ اندروید متن را کپی و در یک فایل با پسوند '+ext+' ذخیره کن. دانلود مستقیم در مرورگر در دسترس است.';
+      return
+    }
+    const a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type:ext==='txt'?'text/plain;charset=utf-8':'application/json'}));
+    a.href=url;a.download='LIFEOS-'+today()+'-'+Date.now()+'.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+  }
+  function confirmInfo(question,fn){msg.textContent=question;action=fn;ask.hidden=false}
+  paintSync();
+  try{refresh()}catch{msg.textContent='پشتیبان دستگاه قابل خواندن نیست.'}
+  box.onclick=async e=>{
+    const op=e.target.closest('[data-info]')?.dataset.info;
+    if(!op||!current())return;
+    const fn=action;action=null;ask.hidden=true;msg.textContent='';
+    if(op==='copy'){
+      try{await navigator.clipboard.writeText(area.value);if(current())msg.textContent='کپی شد.'}
+      catch{area.focus();area.select();msg.textContent='متن را لمس کن و «کپی» را بزن.'}return
+    }
+    out.hidden=true;area.value='';
+    try{
+      if(op==='yes')return fn?.();
+      if(op==='no'||op==='close')return;
+      if(op==='export'){
+        const rows=['LIFEOS',USER,window.lifeosUser.email,infoTime(Date.now())];
+        for(const [k,label] of Object.entries({...lists,activity:'فعالیت‌های اخیر'})){
+          rows.push('','— '+label+' —');
+          data[k].forEach((x,i)=>rows.push([faNum(i+1)+'.',x.title||x.text,x.date,x.time,x.endTime&&'تا '+x.endTime,x.timezone,x.ts&&infoTime(x.ts),k==='tasks'&&(x.done?'انجام شده':'انجام نشده'),({high:'زیاد',mid:'متوسط',low:'کم'})[x.priority],x.body&&'\n'+x.body].filter(Boolean).join('  ')))
+        }
+        return deliver('\uFEFF'+rows.join('\r\n'),'txt')
+      }
+      const snap=refresh();
+      if(op==='json'&&snap)return deliver(JSON.stringify(snap,null,2),'json');
+      const unchanged=()=>JSON.stringify(refresh())===JSON.stringify(snap);
+      if(op==='backup'){
+        const write=()=>{
+          if(!unchanged())throw Error();
+          localStorage.setItem(key,JSON.stringify({version:1,owner:uid,created:Date.now(),data:Object.fromEntries(keys.map(k=>[k,data[k]]))}));
+          refresh();msg.textContent='پشتیبان روی این دستگاه ذخیره شد.'
+        };
+        return snap?confirmInfo('پشتیبان قبلی این دستگاه جایگزین شود؟',write):write()
+      }
+      if(op==='remove'&&snap)return confirmInfo('فقط پشتیبان دستگاه حذف شود؟ اطلاعات حساب تغییری نمی‌کند.',()=>{if(!unchanged())throw Error();localStorage.removeItem(key);refresh()});
+      if(op==='restore'&&snap){
+        const missing=k=>{const ids=new Set(data[k].map(x=>String(x.id)));return snap.data[k].filter(x=>x?.id!=null&&!ids.has(String(x.id))&&ids.add(String(x.id)))};
+        const count=keys.reduce((n,k)=>n+missing(k).length,0);
+        if(!count){msg.textContent='همهٔ موارد پشتیبان در حساب موجودند.';return}
+        confirmInfo(faNum(count)+' مورد به حساب اضافه شود؟ موارد فعلی تغییر نمی‌کنند. اعلان‌های موارد بازیابی‌شده ممکن است دوباره فعال شوند.',()=>{
+          if(!unchanged())throw Error();
+          for(const k of keys)data[k]=data[k].concat(missing(k));
+          save();render();const panel=document.getElementById('myInfo');
+          if(panel){panel.closest('details').open=true;panel.querySelector('[data-msg]').textContent='موارد به فهرست‌ها اضافه شدند. وضعیت همگام‌سازی را بالا ببین.'}
+        })
+      }
+    }catch{msg.textContent='عملیات انجام نشد. فضای ذخیره‌سازی و دسترسی مرورگر را بررسی کن و دوباره تلاش کن.'}
+  }
+}
 function settingsPage(){
   const user=window.lifeosUser||{},email=user.email||'',name=USER;
   const joined=Date.parse(user.created_at);
@@ -1845,7 +1951,7 @@ function settingsPage(){
   ${profileRow('settings','تنظیمات دستیار','#56dcf9','ساعت شروع و پایان روز و مدت تمرکز را در برنامه‌ریز روزانه تنظیم کن.<br><button class="btn btn-ghost" data-profile-plan>تنظیم برنامهٔ روز</button>')}
   ${profileRow('telegram','اتصال ربات تلگرام','#54bcff',telegram)}
   ${phoneCard()}
-  ${profileRow('bars','مدیریت اطلاعات','#63e3c9','روزهای فعالیت اخیر از تاریخ‌های متفاوت در ۳۰ فعالیت آخر حساب محاسبه می‌شود. تعداد وظایف و رویدادها بر اساس موارد موجود است.<div>'+[['tasks','وظایف'],['notes','یادداشت‌ها'],['events','رویدادها'],['reminders','یادآورها']].map(([key,title])=>'<button class="btn btn-ghost" data-view="'+(['events','reminders'].includes(key)?'calendar':key)+'">'+title+' · '+faNum(data[key].length)+'</button>').join(' ')+'</div>')}
+  ${profileRow('bars','مدیریت اطلاعات','#63e3c9',infoPanel()+'روزهای فعالیت اخیر از تاریخ‌های متفاوت در ۳۰ فعالیت آخر حساب محاسبه می‌شود. تعداد وظایف و رویدادها بر اساس موارد موجود است.<div>'+[['tasks','وظایف'],['notes','یادداشت‌ها'],['events','رویدادها'],['reminders','یادآورها']].map(([key,title])=>'<button class="btn btn-ghost" data-view="'+(['events','reminders'].includes(key)?'calendar':key)+'">'+title+' · '+faNum(data[key].length)+'</button>').join(' ')+'</div>')}
   ${profileRow('shield','حساب و دسترسی','#ff92b5',account)}
   </div></div>`;
 }
@@ -1859,7 +1965,7 @@ function render(anim){
   const clockView=el.querySelector('.hour-scroll');
   if(clockView)clockView.scrollTop=Number(clockView.dataset.scroll);
   if(current==='settings'){
-    bindLook();bindNotifications();
+    bindLook();bindNotifications();bindInfo();
     refreshPortrait();
     const uid=window.lifeosUser?.id,picker=document.getElementById('portraitPicker');
     document.querySelector('#settings .portrait').onclick=()=>{
@@ -2786,7 +2892,7 @@ window.applyLifeosCloudData=(d)=>{alertReady=true;data=d;['tasks','notes','event
 })();
 </script>
 <script defer src="./plus-update.js"></script>
-<script type="module" src="./supabase-app.js?notifications=1"></script>
+<script type="module" src="./supabase-app.js?data=1"></script>
 </body>
 </html>
 
