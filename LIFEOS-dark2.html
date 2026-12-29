@@ -564,13 +564,13 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 :is(#repeatLaunch,#priorityLaunch) svg{color:#c5bbff}
 :is(#repeatLaunch,#priorityLaunch) svg:last-child{margin-right:auto}
 #lifePriority footer{margin-top:18px}
-#settings #phoneLeadLaunch{display:flex;align-items:center;gap:9px;width:100%;height:auto;min-height:46px;padding:10px 12px;color:var(--ink);background:#101337a8;border:1px solid var(--line);border-radius:12px;font-size:calc(13px * var(--fontFactor,1))}
-#phoneLeadLaunch svg{color:#b4adff;flex:none}
-#phoneLeadLaunch svg:last-child{margin-right:auto}
-#lifePriority.phone-lead .modes{grid-template-columns:repeat(2,minmax(0,1fr))}
-#lifePriority.phone-lead .modes button{min-height:49px;gap:5px;padding:8px;font-size:calc(13px * var(--fontFactor,1))}
-#lifePriority.phone-lead .modes span{flex:none}
-@media(max-width:350px){#lifePriority.phone-lead .modes{grid-template-columns:1fr}}
+#settings .lead-launch{display:flex;align-items:center;gap:9px;width:100%;height:auto;min-height:46px;padding:10px 12px;color:var(--ink);background:#101337a8;border:1px solid var(--line);border-radius:12px;font-size:calc(13px * var(--fontFactor,1))}
+.lead-launch svg{color:#b4adff;flex:none}
+.lead-launch svg:last-child{margin-right:auto}
+#lifePriority.event-lead .modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#lifePriority.event-lead .modes button{min-height:49px;gap:5px;padding:8px;font-size:calc(13px * var(--fontFactor,1))}
+#lifePriority.event-lead .modes span{flex:none}
+@media(max-width:350px){#lifePriority.event-lead .modes{grid-template-columns:1fr}}
 #lifePriority .modes button{min-height:56px}
 [data-rank=high]{--rank-color:#ff8fa0}
 [data-rank=mid]{--rank-color:#f6c256}
@@ -1103,15 +1103,13 @@ function bindNotifications(){
       }catch{ready=false;slot.textContent='دریافت تنظیمات ممکن نشد. برای تلاش دوباره این بخش را ببند و باز کن.';return}
       if(!panel.isConnected||uid!==window.lifeosUser?.id)return;
       slot.innerHTML=notificationForm(p,phone);
-      if(phone){
-        const field=slot.querySelector('select[name=lead]'),launch=document.createElement('button');
-        field.style.display='none';
-        launch.type='button';launch.id='phoneLeadLaunch';launch.className='field';
-        launch.setAttribute('aria-haspopup','dialog');
-        launch.innerHTML=ic('clock',18)+esc(field.selectedOptions[0].text)+ic('chevL',16);
-        field.after(launch);
-        launch.onclick=()=>openOptionPicker(field.form,true)
-      }
+      const field=slot.querySelector('select[name=lead]'),launch=document.createElement('button');
+      field.style.display='none';
+      launch.type='button';launch.className='field lead-launch';
+      launch.setAttribute('aria-haspopup','dialog');
+      launch.innerHTML=ic('clock',18)+esc(field.selectedOptions[0].text)+ic('chevL',16);
+      field.after(launch);
+      launch.onclick=()=>openOptionPicker(field.form,true)
       const form=slot.querySelector('form'),f=form.elements,status=form.querySelector('[role=status]'),error=form.querySelector('[role=alert]'),save=form.querySelector('[type=submit]');
       function values(){
         return Object.fromEntries(Object.keys(alertDefaults(phone)).map(k=>[k,k==='lead'?+f[k].value:f[k].type==='checkbox'?f[k].checked:f[k].value]))
@@ -2610,15 +2608,15 @@ function priorityLabel(rank){
   return `<i class="rank-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">${[0,1,2].map(i=>`<rect x="${2+i*6}" y="${12-i*5}" width="4" height="${6+i*5}" rx="1.5" opacity="${i<level?1:.22}"/>`).join('')}</svg></i>${PRI[rank]}`
 }
 function openPriority(entry){openOptionPicker(entry,false)}
-function openOptionPicker(entry,phoneLead){
-  const field=phoneLead?entry.elements.lead:entry.elements.priority,launch=entry.querySelector(phoneLead?'#phoneLeadLaunch':'#priorityLaunch');
-  const choices=phoneLead?Array.from(field.options,o=>o.value):Object.keys(PRI);
-  const label=rank=>phoneLead?esc(Array.from(field.options).find(o=>o.value===rank).text):priorityLabel(rank);
+function openOptionPicker(entry,isLead){
+  const field=isLead?entry.elements.lead:entry.elements.priority,launch=entry.querySelector(isLead?'.lead-launch':'#priorityLaunch');
+  const choices=isLead?Array.from(field.options,o=>o.value):Object.keys(PRI);
+  const label=rank=>isLead?esc(Array.from(field.options).find(o=>o.value===rank).text):priorityLabel(rank);
   let chosen=field.value;
   const pop=document.createElement('dialog');
   pop.id='lifePriority';pop.className='modal';pop.setAttribute('aria-labelledby','priorityTitle');
-  if(phoneLead)pop.classList.add('phone-lead');
-  pop.innerHTML=`<h2 id="priorityTitle">${phoneLead?'یادآوری اضافه قبل از رویداد':'انتخاب اولویت'}</h2><div class="modes">${choices.map(rank=>`<button type="button" data-rank="${rank}" aria-pressed="${rank===chosen}">${label(rank)}<span>${ic('check',15)}</span></button>`).join('')}</div>
+  if(isLead)pop.classList.add('event-lead');
+  pop.innerHTML=`<h2 id="priorityTitle">${isLead?'یادآوری اضافه قبل از رویداد':'انتخاب اولویت'}</h2><div class="modes">${choices.map(rank=>`<button type="button" data-rank="${rank}" aria-pressed="${rank===chosen}">${label(rank)}<span>${ic('check',15)}</span></button>`).join('')}</div>
     <footer><button class="ok">تأیید</button><button class="cancel">انصراف</button></footer>`;
   pop.onclick=e=>{
     e.stopPropagation();
@@ -2629,9 +2627,9 @@ function openOptionPicker(entry,phoneLead){
       return
     }
     if(b.matches('.ok')){
-      field.value=chosen;if(!phoneLead)launch.dataset.rank=chosen;
-      launch.innerHTML=(phoneLead?ic('clock',18):'')+label(chosen)+ic('chevL',16);
-      if(phoneLead)field.dispatchEvent(new Event('change',{bubbles:true}))
+      field.value=chosen;if(!isLead)launch.dataset.rank=chosen;
+      launch.innerHTML=(isLead?ic('clock',18):'')+label(chosen)+ic('chevL',16);
+      if(isLead)field.dispatchEvent(new Event('change',{bubbles:true}))
     }
     pop.close()
   };
