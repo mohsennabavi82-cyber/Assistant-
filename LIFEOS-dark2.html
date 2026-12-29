@@ -1721,7 +1721,7 @@ function openBreakdown(id){
       const items=JSON.parse(result.answer.match(/\[[\s\S]*\]/)[0]);
       if(!Array.isArray(items)||items.length<3||items.length>5||items.some(x=>typeof x!=='string'||x.trim().length<3||x.length>130||/https?:|[<>]/i.test(x)))throw Error();
       if(edited)status.textContent='ویرایش‌هایت حفظ شد. برای جایگزینی، پیشنهاد را دوباره بزن.';
-      else show(items,'پیشنهاد هوش مصنوعی · قبل از ثبت، قدم‌ها را بررسی کن.');
+      else show(items,result.model==='local-steps'?'برنامهٔ پیشنهادی LIFEOS · مدل نکتهٔ قابل استفاده نداد.':result.model?.startsWith('guided:')?'برنامهٔ LIFEOS با نکتهٔ هوش مصنوعی · قبل از ثبت بررسی کن.':'پیشنهاد هوش مصنوعی · قبل از ثبت، قدم‌ها را بررسی کن.');
     }catch(err){status.textContent=String(err?.message).includes('سقف استفاده')?err.message:!navigator.onLine?'اینترنت قطع است. قدم‌های آفلاین آماده‌اند.':'پیشنهاد اختصاصی فعلاً آماده نشد. قدم‌های موجود را ویرایش کن یا دوباره تلاش کن.'}
     finally{clearTimeout(timer);ai.disabled=false}
   };
