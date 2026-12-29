@@ -1691,12 +1691,6 @@ function openRescue(){
   };
   d.showModal();
 }
-function starterSteps(title){
-  if(/درس|مطالعه|کتاب|امتحان/.test(title))return ['مبحث اول را مشخص کن','ده دقیقه بخش اول را بخوان','سه نکته را از حافظه بنویس','یک سؤال تمرینی حل کن'];
-  if(/گزارش|مقاله|ارائه|پایان.?نامه/.test(title))return ['هدف و مخاطب را در یک جمله بنویس','سه تیتر اصلی را بچین','برای هر تیتر یک مثال پیدا کن','پیش‌نویس بخش اول را بنویس','متن را یک بار بازخوانی کن'];
-  if(/خرید/.test(title))return ['فهرست اقلام ضروری را بنویس','سقف هزینه را مشخص کن','قیمت‌ها را مقایسه کن','خرید موارد ضروری را انجام بده'];
-  return ['نتیجهٔ مورد انتظار را در یک جمله بنویس','وسایل و اطلاعات لازم را جمع کن','ده دقیقه روی اولین بخش کار کن','نتیجه را بررسی و موارد باقی‌مانده را مشخص کن'];
-}
 function openBreakdown(id){
   const task=data.tasks.find(t=>String(t.id)===id&&!t.done);
   if(!task)return;
@@ -1708,28 +1702,36 @@ function openBreakdown(id){
     list.innerHTML=items.map((s,i)=>actionRow(s,'قدم '+faNum(i+1),i)).join('');
     status.textContent=msg;
   }
-  show(starterSteps(title),'پیشنهاد آفلاین · عنوان‌ها را ویرایش کن. وظیفهٔ اصلی حفظ می‌شود.');
+  status.textContent='برای ساخت قدم‌ها پیشنهاد اختصاصی را بزن یا خودت قدم‌ها را بنویس.';
+  const manual=document.createElement('button');
+  manual.className='btn btn-ghost';manual.textContent='نوشتن دستی قدم‌ها';
+  list.before(manual);
+  manual.onclick=()=>{
+    if(list.children.length)return;
+    show(['','','','',''],'قدم‌های دلخواهت را بنویس. ردیف‌های خالی ثبت نمی‌شوند.');
+    manual.hidden=true;list.querySelector('.field').focus();
+  };
   d.querySelector('footer').innerHTML='<button class="btn btn-primary" data-accept>افزودن قدم‌های انتخابی</button>';
   ai.onclick=async()=>{
-    ai.disabled=true;status.textContent='در حال ساخت قدم‌ها… می‌توانی همین حالا پیشنهادهای آفلاین را ثبت کنی.';
+    ai.disabled=true;status.textContent='در حال ساخت قدم‌ها برای همین وظیفه…';
     let timer,edited=false;
     list.oninput=()=>{edited=true};
     try{
-      const prompt='LIFEOS_STEPS_V1:'+title.slice(0,200);
+      const prompt='LIFEOS_STEPS_V1:'+title.slice(0,1180);
       const result=await Promise.race([window.askOpenRouter(prompt,{}),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),41000)})]);
       if(!d.open)return;
       const items=JSON.parse(result.answer.match(/\[[\s\S]*\]/)[0]);
       if(!Array.isArray(items)||items.length<3||items.length>5||items.some(x=>typeof x!=='string'||x.trim().length<3||x.length>130||/https?:|[<>]/i.test(x)))throw Error();
       if(edited)status.textContent='ویرایش‌هایت حفظ شد. برای جایگزینی، پیشنهاد را دوباره بزن.';
-      else show(items,result.model==='local-steps'?'برنامهٔ پیشنهادی LIFEOS · مدل نکتهٔ قابل استفاده نداد.':result.model?.startsWith('guided:')?'برنامهٔ LIFEOS با نکتهٔ هوش مصنوعی · قبل از ثبت بررسی کن.':'پیشنهاد هوش مصنوعی · قبل از ثبت، قدم‌ها را بررسی کن.');
-    }catch(err){status.textContent=String(err?.message).includes('سقف استفاده')?err.message:!navigator.onLine?'اینترنت قطع است. قدم‌های آفلاین آماده‌اند.':'پیشنهاد اختصاصی فعلاً آماده نشد. قدم‌های موجود را ویرایش کن یا دوباره تلاش کن.'}
+      else {manual.hidden=true;show(items,'پیشنهاد هوش مصنوعی · قبل از ثبت، قدم‌ها را بررسی کن.')}
+    }catch(err){status.textContent=String(err?.message).includes('سقف استفاده')?err.message:!navigator.onLine?'اینترنت قطع است. می‌توانی قدم‌ها را دستی بنویسی.':'پیشنهاد اختصاصی آماده نشد. دوباره تلاش کن یا قدم‌ها را دستی بنویس.'}
     finally{clearTimeout(timer);ai.disabled=false}
   };
   d.querySelector('[data-accept]').onclick=e=>{
     const parent=data.tasks.find(t=>String(t.id)===id&&!t.done&&t.title===title);
     if(!parent||owner!==window.lifeosUser?.id){d.close();return}
-    const rows=selectedRows(d);
-    if(!rows.length||rows.some(r=>!r.title)){status.textContent='یک یا چند قدم با عنوان کامل انتخاب کن.';return}
+    const rows=selectedRows(d).filter(r=>r.title);
+    if(!rows.length){status.textContent='حداقل یک قدم با عنوان کامل انتخاب کن.';return}
     const seen=new Set(data.tasks.filter(t=>String(t.parentTaskId)===id).map(t=>t.title.trim()));
     const next=actionIds(data.tasks),children=[];
     for(const {title} of rows){
