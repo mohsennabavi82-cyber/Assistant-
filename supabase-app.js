@@ -98,7 +98,8 @@ const announceSync=()=>window.dispatchEvent(new Event('lifeos-sync'));
 function snapshot(s){
   if(state!==s)return;
   try{
-    localStorage.setItem(key(s.id),JSON.stringify({data:s.base,versions:s.versions,at:s.at,pending:s.pending||null}));
+    s.revision=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+    localStorage.setItem(key(s.id),JSON.stringify({data:s.base,versions:s.versions,at:s.at,pending:s.pending||null,revision:s.revision}));
     s.full=false;
   }catch{s.full=true}
 }
@@ -177,6 +178,20 @@ function reconcile(s,result){
   snapshot(s);
   if(!equal(shown,merged))window.applyLifeosCloudData?.(clone(merged))
 }
+// A headless Android job may commit the same snapshot while the app is suspended.
+function acceptBackground(s){
+  if(!s||s!==state)return;
+  const c=readLocal(s.id);
+  if(!c?.background||c.pending||c.from!==s.revision||s.backgroundAt===c.at)return;
+  const shown=s.pending||s.base;
+  s.base=c.data;s.versions=c.versions;s.pending=null;s.at=c.at;s.backgroundAt=c.at;
+  s.offline=false;s.error=false;s.conflict=!!c.conflict;
+  if(!equal(shown,s.base))window.applyLifeosCloudData?.(clone(s.base));
+  notice(s);announceSync()
+}
+window.addEventListener('storage',e=>{
+  if(state&&e.key===key(state.id)&&!state.saving)acceptBackground(state)
+});
 let retryTimer;
 function flush(s,refresh=false){
   if(!s||s!==state)return Promise.resolve();
@@ -184,7 +199,9 @@ function flush(s,refresh=false){
   if(s.saving)return s.saving;
   if(!navigator.onLine){s.offline=true;notice(s);return Promise.resolve()}
   clearTimeout(retryTimer);
-  s.saving=(async()=>{
+  const write=async()=>{
+    if(s!==state)return;
+    acceptBackground(s);
     let conflicts=0;
     while(state===s){
       if(refresh||s.offline){
@@ -210,7 +227,8 @@ function flush(s,refresh=false){
       snapshot(s)
     }
     if(state===s){s.error=false;s.retry=0;notice(s);announceSync()}
-  })().catch(err=>{
+  };
+  s.saving=(navigator.locks?navigator.locks.request('lifeos-write',write):write()).catch(err=>{
     if(state===s){
       s.offline=true;s.error=navigator.onLine;notice(s);
       s.retry=Math.min(120000,(s.retry||2500)*2);
@@ -232,7 +250,7 @@ window.addEventListener('online',resumeSync);
 window.addEventListener('offline',()=>{if(state){state.offline=true;state.error=false;notice(state)}});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(state?.pending)flush(state).catch(()=>{})}
-  else if(state?.pending||state?.offline)resumeSync()
+  else {acceptBackground(state);if(state?.pending||state?.offline)resumeSync()}
 });
 async function loadUser(user) {
   const app = document.querySelector(".app");
@@ -268,7 +286,7 @@ async function loadUser(user) {
     }
     if(ticket!==generation)return;
     if(!result&&!cached)throw Error('برای اولین ورود به اینترنت وصل شو.');
-    state={id:user.id,base:cached?.data||emptyDashboard(),versions:cached?.versions||{},at:cached?.at||null,pending:cached?.pending||null,offline:!result};
+    state={id:user.id,base:cached?.data||emptyDashboard(),versions:cached?.versions||{},at:cached?.at||null,pending:cached?.pending||null,offline:!result,revision:cached?.revision,conflict:!!cached?.conflict};
     if(result){
       const remote={...state.base,...result.changes};
       const merged=state.pending?mergeOffline(state,state.base,state.pending,remote):remote;
@@ -277,6 +295,7 @@ async function loadUser(user) {
     }
     const base=state.pending||state.base;
     notice(state);
+    announceSync();
     if(state.pending||state.offline)saveTimer=setTimeout(()=>flush(state).catch(()=>{}),500);
     const displayName = String(user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "دوست").trim();
     window.lifeosDisplayName = displayName;

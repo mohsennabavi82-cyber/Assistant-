@@ -1039,6 +1039,15 @@ function receiveChecks(message){
   ackChecks()
 }
 window.addEventListener('lifeos-sync',ackChecks);
+let nativeQueueState=null;
+function signalQueue(){
+  if(!(widgetBuild>=10)||!alertPort)return;
+  const info=window.lifeosSyncInfo?.();
+  if(!info||nativeQueueState===info.pending)return;
+  nativeQueueState=info.pending;
+  alertPort.postMessage(info.pending?'queue:dirty':'queue:clean')
+}
+window.addEventListener('lifeos-sync',signalQueue);
 window.addEventListener('focus',pollChecks);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollChecks()});
 function syncWidget(uid){
@@ -1059,6 +1068,7 @@ function syncAlerts(){
 window.addEventListener('message',e=>{
   if(e.data!=='lifeos-alerts'||!e.ports[0]||e.source)return;
   alertPort=e.ports[0];lastAlerts=null;widgetLast=null;
+  nativeQueueState=null;signalQueue();
   alertPort.onmessage=ev=>{if(ev.data.startsWith("checks:")){receiveChecks(ev.data);return}alertStatus=ev.data;const os=document.getElementById('osAlerts');if(os)os.innerHTML=phoneControls()};
   syncAlerts();
 });
@@ -1682,7 +1692,7 @@ async function copyAbout(value){
 }
 function aboutPage(){
  const tag=new URLSearchParams(location.search).get('appVersion');
- const installed={'20261130-settings-order':'۱.۰.۰','alerts-9':'۱.۱.۷','alerts-8':'۱.۱.۶','alerts-7':'۱.۱.۵','alerts-6':'۱.۱.۴','alerts-5':'۱.۱.۳','alerts-4':'۱.۱.۲'}[tag];
+ const installed={'20261130-settings-order':'۱.۰.۰','alerts-10':'۱.۱.۸','alerts-9':'۱.۱.۷','alerts-8':'۱.۱.۶','alerts-7':'۱.۱.۵','alerts-6':'۱.۱.۴','alerts-5':'۱.۱.۳','alerts-4':'۱.۱.۲'}[tag];
  const section=(icon,title,body,fresh=false)=>'<details><summary>'+ic(icon,20)+title+(fresh?'<i>NEW</i>':'')+ic('chevL',16)+'</summary><div class="ab-body">'+body+'</div></details>';
  const example=t=>'<button class="ab-sample" data-example><span>'+esc(t)+'</span><small>کپی</small></button>';
  const support=(label,msg)=>'<a class="btn btn-ghost" href="https://t.me/mohsen_n_b_v?text='+encodeURIComponent(msg)+'">'+label+'</a>';
@@ -1741,7 +1751,8 @@ function aboutPage(){
  <ul><li>Supabase برای ذخیره‌سازی و مدیریت حساب</li><li>Telegram برای ارتباط با ربات و ارسال پیام‌ها</li><li>OpenRouter برای پردازش درخواست‌های هوش مصنوعی</li><li>Groq برای تبدیل پیام صوتی به متن</li></ul>
  <h4>توصیه‌های امنیتی</h4><ul><li>رمز عبور و لینک اختصاصی اتصال تلگرام را با کسی به اشتراک نگذار.</li><li>اطلاعات بانکی، رمزها و اطلاعات بسیار حساس را به دستیار هوشمند نده.</li><li>در دستگاه‌های مشترک از حساب خود خارج شو.</li></ul>`)+
  section('clock','تازه‌های LIFEOS',`
- <h4>۱.۱.۷ · ثبت آفلاین</h4>پس از یک ورود آنلاین، وظایف، یادداشت‌ها، رویدادها و یادآورها روی همین دستگاه در دسترس‌اند. برای همگام‌سازی، برنامه را با اینترنت باز کن. تا پیش از همگام‌سازی داده‌های برنامه را پاک نکن.
+ <h4>۱.۱.۸ · همگام‌سازی در پس‌زمینه</h4>در اندروید، تغییرات آفلاین و تیک‌های ویجت بعد از اتصال اینترنت در پس‌زمینه ارسال می‌شوند. محدودیت باتری یا توقف اجباری می‌تواند ارسال را به تأخیر بیندازد. در صورت پایان اعتبار حساب دوباره وارد شو.
+ <h4>۱.۱.۷ · ثبت آفلاین</h4>پس از یک ورود آنلاین، وظایف، یادداشت‌ها، رویدادها و یادآورها روی همین دستگاه در دسترس‌اند. تا پیش از همگام‌سازی داده‌های برنامه را پاک نکن.
  <h4>۱.۱.۶ · تیک وظایف روی ویجت</h4>با لمس مربع کنار وظیفه آن را انجام‌شده علامت بزن. تغییر روی گوشی ثبت می‌شود و با باز شدن برنامه و اتصال به حساب همگام می‌شود.
  <h4>۱.۱.۵ · ویجت امروز</h4>روی صفحهٔ اصلی گوشی نگه دار و از بخش ویجت‌ها LIFEOS را اضافه کن. عنوان برنامه‌ها از آخرین بارگذاری روی گوشی نمایش داده می‌شود.
  <h4>۱.۱.۴ · ذخیرهٔ فایل</h4>انتخاب محل ذخیرهٔ خروجی متنی و فایل پشتیبان از مدیریت اطلاعات در پروفایل.
