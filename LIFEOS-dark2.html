@@ -297,7 +297,7 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 .note-card p{color:#b8bde6;font-size:calc(12.5px * var(--fontFactor,1));line-height:1.95;white-space:pre-wrap;flex:1}
 .note-foot{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:calc(11px * var(--fontFactor,1))}
 
-.cal-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.85fr);gap:16px;align-items:start}
+.cal-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .cal-layout>.card{min-width:0}
 .big-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .big-grid .bcell{min-width:0;overflow:hidden}
@@ -591,7 +591,15 @@ button[data-view="about"]:is(.brand,.mini-brand):active > *{
 #lifeRepeat footer{margin-top:16px}
 #lifeRepeat button:disabled{opacity:.45}
 @media(max-width:355px){#lifeRepeat{padding:14px}#lifeRepeat .week button{flex-basis:28%}}
-.day-clock{margin-top:16px}
+.cal-layout .day-clock,.cal-layout .day-summary{padding:14px;margin:0}
+.cal-layout .day-clock .note-small{margin:4px 0;line-height:1.65}
+.cal-layout .day-clock .hour-scroll{max-height:clamp(155px,30vh,250px);margin-top:8px}
+.day-summary .card-head{margin-bottom:6px}
+.day-summary .day-scroll{max-height:clamp(118px,20vh,180px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#8876dc55 transparent;padding-inline-end:4px}
+.day-summary .day-item{padding:6px 0}
+.day-summary .side-title{margin:10px 0 2px}
+.day-summary .empty{padding:7px 0}
+.day-summary .day-scroll:focus-visible{outline:2px solid var(--accent,#938aff);outline-offset:2px}
 .day-clock .card-head{flex-wrap:wrap;margin-bottom:6px;color:var(--ink)}
 .day-clock .card-head span{font-size:calc(12px * var(--fontFactor,1));color:var(--muted)}
 .hour-scroll{overflow:auto;max-height:min(52vh,440px);margin-top:12px;background:#080e2699;border:1px solid var(--line);border-radius:14px}
@@ -1542,13 +1550,16 @@ function calendarPage(){
   const items=dayItems(selDay);
   const KL={ev:['رویداد','ev'],rm:['یادآور','rm'],task:['وظیفه','mid']};
   const up=data.events.filter(e=>upcomingEvent(e)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,5);
-  return head('تقویم زندگی','برنامه‌ها، یادآورها و رویدادها',addBtn('event','رویداد جدید',selDay))+
+  return head('تقویم کاری','برنامه‌ها، یادآورها و رویدادها',addBtn('event','رویداد جدید',selDay))+
   `<div class="cal-layout"><div class="card">${calNav()}<div class="big-grid">${cells}</div>${selectedHoliday()}</div>
-  <div class="card"><div class="card-head"><h3>${ic('calendar',18)}${fmtDate(selDay)}${selDay===T?' · امروز':''}</h3></div>
+  ${hourlyDay()}
+  <div class="card day-summary"><div class="card-head"><h3>${ic('calendar',18)}${fmtDate(selDay)}${selDay===T?' · امروز':''}</h3></div>
+    <div class="day-scroll" tabindex="0" role="region" aria-label="برنامه‌های روز انتخاب‌شده و رویدادهای پیش رو">
     ${items.map(x=>`<div class="day-item"><div class="task-copy"><b ${x.done?'style="text-decoration:line-through;opacity:.6"':''}>${esc(x.t)}</b><small>${x.time?esc(eventClock(x)):'تمام روز'}</small></div><span class="tag ${KL[x.k][1]}">${KL[x.k][0]}</span>${x.k==='ev'?`<button class="icon-ghost" data-edit-event="${x.id}" aria-label="ویرایش رویداد">${ic('edit',16)}</button><button class="icon-ghost" data-del-event="${x.id}" aria-label="حذف رویداد">${ic('trash',16)}</button>`:x.k==='rm'?`<button class="icon-ghost" data-edit-reminder="${x.id}" aria-label="ویرایش یادآور">${ic('edit',16)}</button><button class="icon-ghost" data-del-reminder="${x.id}" aria-label="حذف یادآور">${ic('trash',16)}</button>`:''}</div>`).join('')||'<div class="empty">برنامه‌ای برای این روز ثبت نشده.</div>'}
     <div class="side-title">رویدادهای پیش رو</div>
     ${up.map(e=>`<div class="day-item"><span class="time-txt">${esc(eventClock(e))}</span><div class="task-copy"><b>${esc(e.title)}</b><small>${fmtDate(e.date)}</small></div></div>`).join('')||'<div class="empty">رویدادی در پیش نیست.</div>'}
-  </div></div>${hourlyDay()}`;
+    </div>
+  </div></div>`;
 }
 function analyticsPage(){
   const T=today(),done=data.tasks.filter(t=>t.done).length,total=data.tasks.length,rate=total?Math.round(done/total*100):0,late=data.tasks.filter(t=>!t.done&&t.date&&t.date<T).length;
