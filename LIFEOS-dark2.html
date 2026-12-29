@@ -993,16 +993,45 @@ function widgetAgenda(src,now){
       if(x.done||!Object.prototype.hasOwnProperty.call(days,x.date))continue;
       const title=String(x.title||'').replace(/\s+/g,' ').trim().slice(0,75);
       const time=x.time?faNumStr(x.time)+(x.endTime?' تا '+faNumStr(x.endTime):'')+'  ·  ':'';
-      days[x.date][1].push([x.time?(x.endTime||x.time):'99:99',time+label+'  ·  '+title,x.time||'99:99'])
+      days[x.date][1].push([x.time?(x.endTime||x.time):'99:99',time+label+'  ·  '+title,x.time||'99:99',kind==='tasks'&&x.id!=null?String(x.id):''])
     }
   }
   for(const day of Object.values(days))day[1]=day[1].sort((a,b)=>a[2].localeCompare(b[2])).slice(0,60);
   return days
 }
+const widgetBuild=Number(new URLSearchParams(location.search).get('appVersion')?.match(/^alerts-(\d+)$/)?.[1]);
+let waitingChecks=null;
+function pollChecks(){
+  if(widgetBuild>=8&&alertReady&&alertPort&&window.lifeosUser?.id)alertPort.postMessage('poll:'+window.lifeosUser.id)
+}
+function ackChecks(){
+  const s=window.lifeosSyncInfo?.();
+  if(!waitingChecks||!s||s.pending||waitingChecks.uid!==window.lifeosUser?.id||!alertPort)return;
+  alertPort.postMessage('ack:'+JSON.stringify(waitingChecks));
+  waitingChecks=null
+}
+function receiveChecks(message){
+  const payload=JSON.parse(message.slice(7));
+  if(!alertReady||!payload.uid||payload.uid!==window.lifeosUser?.id||!Array.isArray(payload.ids))return;
+  const ids=new Set(payload.ids);
+  let changed=false;
+  for(const t of data.tasks){
+    if(t.id==null||!ids.has(String(t.id))||t.done)continue;
+    t.done=true;log('done','انجام شد: '+t.title);changed=true
+  }
+  waitingChecks=payload;
+  if(changed){save();render()}
+  ackChecks()
+}
+window.addEventListener('lifeos-sync',ackChecks);
+window.addEventListener('focus',pollChecks);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollChecks()});
 function syncWidget(uid){
-  if(new URLSearchParams(location.search).get('appVersion')!=='alerts-7')return;
-  const msg='widget:'+(uid?JSON.stringify(widgetAgenda(data,Date.now())):'');
-  if(widgetLast!==msg){alertPort.postMessage(msg);widgetLast=msg}
+  if(!(widgetBuild>=7))return;
+  if(waitingChecks?.uid!==uid)waitingChecks=null;
+  const days=uid?widgetAgenda(data,Date.now()):{};
+  const msg=widgetBuild>=8?'agenda:'+JSON.stringify({uid:uid||'',days}):'widget:'+(uid?JSON.stringify(days):'');
+  if(widgetLast!==msg){alertPort.postMessage(msg);widgetLast=msg;pollChecks()}
 }
 function syncAlerts(){
   if(!alertPort||!alertReady)return;
@@ -1015,7 +1044,7 @@ function syncAlerts(){
 window.addEventListener('message',e=>{
   if(e.data!=='lifeos-alerts'||!e.ports[0]||e.source)return;
   alertPort=e.ports[0];lastAlerts=null;widgetLast=null;
-  alertPort.onmessage=ev=>{alertStatus=ev.data;const os=document.getElementById('osAlerts');if(os)os.innerHTML=phoneControls()};
+  alertPort.onmessage=ev=>{if(ev.data.startsWith("checks:")){receiveChecks(ev.data);return}alertStatus=ev.data;const os=document.getElementById('osAlerts');if(os)os.innerHTML=phoneControls()};
   syncAlerts();
 });
 function phoneControls(){
@@ -1628,7 +1657,7 @@ async function copyAbout(value){
 }
 function aboutPage(){
  const tag=new URLSearchParams(location.search).get('appVersion');
- const installed={'20261130-settings-order':'۱.۰.۰','alerts-7':'۱.۱.۵','alerts-6':'۱.۱.۴','alerts-5':'۱.۱.۳','alerts-4':'۱.۱.۲'}[tag];
+ const installed={'20261130-settings-order':'۱.۰.۰','alerts-8':'۱.۱.۶','alerts-7':'۱.۱.۵','alerts-6':'۱.۱.۴','alerts-5':'۱.۱.۳','alerts-4':'۱.۱.۲'}[tag];
  const section=(icon,title,body,fresh=false)=>'<details><summary>'+ic(icon,20)+title+(fresh?'<i>NEW</i>':'')+ic('chevL',16)+'</summary><div class="ab-body">'+body+'</div></details>';
  const example=t=>'<button class="ab-sample" data-example><span>'+esc(t)+'</span><small>کپی</small></button>';
  const support=(label,msg)=>'<a class="btn btn-ghost" href="https://t.me/mohsen_n_b_v?text='+encodeURIComponent(msg)+'">'+label+'</a>';
@@ -1687,6 +1716,7 @@ function aboutPage(){
  <ul><li>Supabase برای ذخیره‌سازی و مدیریت حساب</li><li>Telegram برای ارتباط با ربات و ارسال پیام‌ها</li><li>OpenRouter برای پردازش درخواست‌های هوش مصنوعی</li><li>Groq برای تبدیل پیام صوتی به متن</li></ul>
  <h4>توصیه‌های امنیتی</h4><ul><li>رمز عبور و لینک اختصاصی اتصال تلگرام را با کسی به اشتراک نگذار.</li><li>اطلاعات بانکی، رمزها و اطلاعات بسیار حساس را به دستیار هوشمند نده.</li><li>در دستگاه‌های مشترک از حساب خود خارج شو.</li></ul>`)+
  section('clock','تازه‌های LIFEOS',`
+ <h4>۱.۱.۶ · تیک وظایف روی ویجت</h4>با لمس مربع کنار وظیفه آن را انجام‌شده علامت بزن. تغییر روی گوشی ثبت می‌شود و با باز شدن برنامه و اتصال به حساب همگام می‌شود.
  <h4>۱.۱.۵ · ویجت امروز</h4>روی صفحهٔ اصلی گوشی نگه دار و از بخش ویجت‌ها LIFEOS را اضافه کن. عنوان برنامه‌ها از آخرین بارگذاری روی گوشی نمایش داده می‌شود.
  <h4>۱.۱.۴ · ذخیرهٔ فایل</h4>انتخاب محل ذخیرهٔ خروجی متنی و فایل پشتیبان از مدیریت اطلاعات در پروفایل.
  <h4>۱.۱.۳ · عکس پروفایل</h4>انتخاب تصویر از گالری گوشی.
