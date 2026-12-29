@@ -1608,9 +1608,9 @@ function analyticsPage(){
       <div class="chart">${days.map(x=>`<div class="bar-col">${x.n?`<span class="bar-n">${faNum(x.n)}</span>`:''}<div class="bar" style="height:${x.n?Math.max(6,x.n/mx*80):0}%"><i style="height:${x.n?x.d/x.n*100:0}%"></i></div></div>`).join('')}</div>
       <div class="bar-labels">${days.map(x=>`<span class="${x.today?'today':''}">${x.l}</span>`).join('')}</div>
     </div>
-    <div class="card"><div class="card-head"><h3>${ic('spark',18)}پیشنهاد هوشمند</h3><span class="tag low">AI</span></div>
+    <div class="card"><div class="card-head"><h3>${ic('spark',18)}پیشنهاد هوشمند</h3><span class="tag low" id="insightSource">برنامهٔ تو</span></div>
       <div class="ring-mini"><div class="ring-wrap" style="width:120px;height:120px;margin:0"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-bg" cx="60" cy="60" r="54"/><circle class="ring-fg" cx="60" cy="60" r="54" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><div class="ring-num" style="font-size:24px">${faNum(rate)}٪</div></div></div>
-      <div class="insight"><div class="insight-title">${ic('spark',15)}پیشنهاد بر اساس آمار تو</div><p id="smartSuggestion" aria-live="polite">در حال آماده‌کردن پیشنهاد…</p><button class="btn btn-ghost" type="button" data-refresh-insight>پیشنهاد تازه</button></div>
+      <div class="insight"><div class="insight-title">${ic('spark',15)}پیشنهاد بر اساس آمار تو</div><div id="insightFocus" hidden style="margin-top:10px;font-weight:600;overflow-wrap:anywhere"></div><p id="smartSuggestion" aria-live="polite">در حال آماده‌کردن پیشنهاد…</p><button class="btn btn-ghost" type="button" data-refresh-insight>پیشنهاد تازه</button></div>
       <p class="note-small">فقط آمار کلی کارها برای ساخت پیشنهاد فرستاده می‌شود؛ عنوان وظایف و یادداشت‌ها ارسال نمی‌شوند.</p>
     </div>
     <section class="card rep-wide deco"><div class="card-head"><h3>${ic('spark',18)}برنامه‌ریز هوشمند روز</h3><span class="tag low">روی دستگاه</span></div>
@@ -1682,36 +1682,53 @@ async function loadSmartSuggestion(force=false){
   const upcoming=tasks.filter(t=>!t.done&&t.date&&t.date>=now&&t.date<=until).length;
   const due=tasks.filter(t=>!t.done&&t.date===now).length,high=tasks.filter(t=>!t.done&&t.priority==='high').length;
   const prompt=`برای کاربر LIFEOS یک پیشنهاد کوتاه، عملی و دلگرم‌کننده به فارسی بنویس. فقط از این آمار ناشناس استفاده کن و هیچ اطلاعات شخصی یا عنوان کاری فرض نکن. اگر هنوز کاری ثبت نشده، پیشنهاد بده با یک کار کوچک شروع کند. از قضاوت یا لحن سرزنش‌گر پرهیز کن. آمار: کل کارها ${tasks.length}، انجام‌شده ${done}، باز ${open}، عقب‌افتاده ${overdue}، موعددار در ۷ روز آینده ${upcoming}، موعد امروز ${due}، مهم و باز ${high}. پاسخ حداکثر سه جمله باشد.`;
-  const local=!tasks.length?'برای امروز یک کار کوچک ثبت کن و پنج دقیقه برای اولین قدمش وقت بگذار.':
-    !open?'همهٔ کارهای ثبت‌شده را انجام داده‌ای. برای فردا یک اولویت مشخص کن و اولین قدمش را بنویس.':
-    overdue?'از بین کارهای عقب‌افتاده، اول سراغ کاری برو که تأخیرش بیشترین پیامد را دارد. ده دقیقه فقط روی همان کار تمرکز کن.':
-    due?'یکی از کارهای امروز را انتخاب کن. قبل از شروع کار بعدی، بیست دقیقه روی آن تمرکز کن.':
-    high?'اول یک کار مهم را انتخاب کن و آن را به دو قدم تقسیم کن. همین حالا فقط قدم اول را شروع کن.':
-    upcoming?'کاری را که موعدش نزدیک‌تر است به بخش‌های کوچک تقسیم کن و اولین بخش را امروز انجام بده.':
-    'یکی از کارهای باز را انتخاب کن و برای اولین قدمش یک بازهٔ ده‌دقیقه‌ای کنار بگذار.';
-  if(button)button.disabled=false;
-  if(!navigator.onLine||!open){target.textContent=local;return}
-  const key=JSON.stringify([owner,now,prompt]);
-  if(!force&&insightCache?.key===key&&Date.now()-insightCache.at<300000){target.textContent=insightCache.text;return}
-  target.textContent='در حال آماده‌کردن پیشنهاد…';
+  const stats={total:tasks.length,done,open,late:overdue,upcoming,due,high};
+  const source=document.getElementById('insightSource');
+  const rank=t=>t.date&&t.date<now?0:t.date===now?1:t.priority==='high'?2:3;
+  const list=tasks.filter(t=>!t.done).sort((a,b)=>rank(a)-rank(b)||Number(b.priority==='high')-Number(a.priority==='high')||String(a.date||'9999').localeCompare(String(b.date||'9999')));
+  const first=list[0],name=String(first?.title||'').trim().replace(/\s+/g,' ').slice(0,60);
+  const focus=document.getElementById('insightFocus');
+  if(focus){
+    focus.hidden=!name;
+    focus.textContent=name?(overdue?'عقب‌افتاده':due?'موعد امروز':first.priority==='high'?'اولویت بالا':'قدم بعدی')+' · '+name:''
+  }
+  const title=focus&&name?'این کار':name?'«'+name+'»':'این کار';
+  const lines=!tasks.length?['یک کار کوچک برای امروز ثبت کن و پنج دقیقه برای اولین قدمش وقت بگذار.','کاری را که مدتی به تعویق انداخته‌ای بنویس و فقط یک قدم ساده برای شروعش مشخص کن.']:
+    !open?['همهٔ کارهای ثبت‌شده را انجام داده‌ای. برای فردا یک اولویت مشخص کن و اولین قدمش را بنویس.','کارهای ثبت‌شده تمام شده‌اند. چند دقیقه استراحت کن، بعد یک نکته از تجربهٔ امروزت یادداشت کن.']:
+    [(focus&&name?'':overdue?'از کارهای عقب‌افتاده، ':due?'از کارهای امروز، ':high?'از کارهای مهم، ':'')+title+' را اول انجام بده. ده دقیقه فقط روی اولین قدمش تمرکز کن.',
+     'برای '+title+' یک نتیجهٔ کوچک و قابل اندازه‌گیری مشخص کن. پانزده دقیقه زمان بگذار و بعد پیشرفتت را بررسی کن.',
+     'برای شروع '+title+' چه چیزی کم داری؟ پنج دقیقه برای آماده کردن همان مورد وقت بگذار.'];
+  const key=JSON.stringify([owner,now,prompt,first?.id,name]);
+  const prev=insightCache?.key===key?insightCache:null;
+  const local=lines[force&&prev?Math.max(0,(lines.indexOf(prev.text)+1)%lines.length):0];
+  const show=(text,ai,cache=true)=>{
+    if(!valid())return;
+    if(cache)insightCache={key,text,ai,at:Date.now()};
+    target.textContent=text;
+    if(source)source.textContent=ai?'هوش مصنوعی':'برنامهٔ تو';
+    if(button){button.disabled=false;button.textContent='پیشنهاد تازه'}
+  };
+  if(!force&&prev&&Date.now()-prev.at<(prev.ai?300000:60000)){show(prev.text,prev.ai,false);return}
+  if(!navigator.onLine||!open){show(local,false);return}
+  target.textContent=local;
+  if(source)source.textContent='برنامهٔ تو';
+  if(button)button.textContent='در حال بررسی با هوش مصنوعی…';
   if(button)button.disabled=true;
   if(insightFlight?.key!==key){
     const flight={key};
     flight.promise=(async()=>{
       let timer;
       try{
-        const result=await Promise.race([window.askOpenRouter(prompt),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),18000)})]);
-        return result?.answer?.trim()||local
-      }catch{return local}finally{clearTimeout(timer)}
+        const result=await Promise.race([window.askOpenRouter(prompt,{stats}),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),41000)})]);
+        return result?.model!=='local-stats'?result?.answer?.trim()||'':''
+      }catch{return ''}finally{clearTimeout(timer)}
     })();
     insightFlight=flight;
     flight.promise.finally(()=>{if(insightFlight===flight)insightFlight=null})
   }
   const text=await insightFlight.promise;
-  if(!valid())return;
-  insightCache={key,text,at:Date.now()};
-  target.textContent=text;
-  if(button)button.disabled=false
+  if(text&&(!force||text!==prev?.text))show(text,true);
+  else show(local,false)
 }
 
 let aboutFrom='dashboard';

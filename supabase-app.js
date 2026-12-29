@@ -82,10 +82,10 @@ window.connectLifeosTelegram = async () => {
 
 window.askOpenRouter = async (prompt, options = {}) => {
   const { data, error } = await supabase.functions.invoke("lifeos-ai", {
-    body: { prompt, webSearch: options.webSearch === true },
+    body: { prompt, webSearch: options.webSearch === true, ...(options.stats?{kind:"daily_suggestion",stats:options.stats}:{}) },
   });
   if (error || data?.error) throw new Error(data?.error || error?.message || "ارتباط با OpenRouter برقرار نشد.");
-  return { answer: data.answer, sources: Array.isArray(data.sources) ? data.sources : [] };
+  return { answer: data.answer, model:data.model, sources: Array.isArray(data.sources) ? data.sources : [] };
 };
 
 let state=null, generation=0;
