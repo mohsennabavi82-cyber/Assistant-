@@ -132,7 +132,7 @@ window.askOpenRouter = async (prompt, options = {}) => {
   const { data, error } = await supabase.functions.invoke("lifeos-ai", {
     body: { prompt, webSearch: options.webSearch === true, ...(options.stats?{kind:"daily_suggestion",stats:options.stats}:{}) },
   });
-  if (error || data?.error) throw new Error(data?.error || error?.message || "ارتباط با OpenRouter برقرار نشد.");
+  if (error || data?.error) throw new Error(data?.error || error?.message || "ارتباط با دستیار برقرار نشد.");
   return { answer: data.answer, model:data.model, sources: Array.isArray(data.sources) ? data.sources : [] };
 };
 
@@ -410,7 +410,7 @@ form.addEventListener("submit", async (event) => {
     }
   } catch (err) {
     errorBox.textContent = /email rate limit exceeded/i.test(err.message)
-      ? "محدودیت موقت ارسال ایمیل Supabase فعال است؛ کمی بعد دوباره تلاش کن."
+      ? "محدودیت موقت ارسال ایمیل فعال است؛ کمی بعد دوباره تلاش کن."
       : err.message;
   } finally {
     buttons.forEach((button) => { button.disabled = false; });

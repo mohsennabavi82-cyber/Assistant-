@@ -149,7 +149,7 @@ const ADD_TASK_PROMPT = "✍️ عنوان کار جدید را بفرست:";
 const ADD_REMINDER_PROMPT = "⏰ یادآور را طبیعی بنویس: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم» یا «۱۱ آذر ساعت ۳ یادم بنداز برم بانک».\nیا این قالب را بفرست: عنوان | YYYY-MM-DD | HH:MM\nساعت بر اساس زمان تهران است؛ ساعت ۱ تا ۶ بدون صبح/عصر، عصر در نظر گرفته می‌شود.";
 const ADD_EVENT_PROMPT = "📌 رویداد را طبیعی بنویس؛ مثلاً «فردا ساعت ۵ جلسه با علی دارم» یا «۱۱ آذر ساعت ۱۵:۳۰ وقت دکتر دارم». برای ثبت دقیق هم می‌توانی بفرستی: عنوان | YYYY-MM-DD | HH:MM. اعلان رویداد سر ساعت به همین چت تلگرام می‌آید.";
 const ADD_NOTE_PROMPT = "📝 یادداشت را این‌طور بفرست: عنوان | متن یادداشت";
-const RESEARCH_PROMPT = "🔎 پرسشت را برای جست‌وجوی زنده بفرست؛ برای هر درخواست حداکثر یک جست‌وجو انجام می‌شود. هزینهٔ Exa در OpenRouter حدود ۰٫۰۰۷ دلار برای هر جست‌وجوی انجام‌شده است و از اعتبار OpenRouter کم می‌شود:";
+const RESEARCH_PROMPT = "🔎 پرسشت را برای جست‌وجوی زنده بفرست. همراه پاسخ، لینک منابع را هم می‌بینی.";
 
 async function sendMessage(chatId: number, text: string, extra: Record<string, unknown> = {}) {
   await telegram("sendMessage", {
@@ -162,7 +162,7 @@ async function sendMessage(chatId: number, text: string, extra: Record<string, u
 
 async function sendWelcomeMessage(chatId: number, linked: boolean) {
   const text = linked
-    ? "<b>سلام، خوش برگشتی به LIFEOS 👋</b>\n<blockquote>دستیار شخصی تو برای مرتب‌کردن کارها و برنامه‌های روزانه 🌱</blockquote>\n✅ حسابت به داشبورد متصل است.\n🎙 ویس خصوصی با Groq به متن تبدیل می‌شود و فرمان روشن را خودکار ثبت می‌کنم.\n\n<b>از منوی پایین استفاده کن:</b>\n📋 کارهای باز و کار جدید\n⏰ یادآورها و 📝 یادداشت‌ها\n🗓 تقویم، رویداد و گزارش\n\nهر سؤال یا درخواستی داشتی، همین‌جا برام بنویس."
+    ? "<b>سلام، خوش برگشتی به LIFEOS 👋</b>\n<blockquote>دستیار شخصی تو برای مرتب‌کردن کارها و برنامه‌های روزانه 🌱</blockquote>\n✅ حسابت به داشبورد متصل است.\n🎙 ویس خصوصی به‌صورت آنلاین به متن تبدیل می‌شود و فرمان روشن را خودکار ثبت می‌کنم.\n\n<b>از منوی پایین استفاده کن:</b>\n📋 کارهای باز و کار جدید\n⏰ یادآورها و 📝 یادداشت‌ها\n🗓 تقویم، رویداد و گزارش\n\nهر سؤال یا درخواستی داشتی، همین‌جا برام بنویس."
     : "<b>سلام! به LIFEOS خوش اومدی 👋</b>\n<blockquote>یک همراه ساده برای برنامه‌ریزی، یادآوری و ثبت ایده‌ها 🌱</blockquote>\n\nبرای شروع، از داشبورد LIFEOS گزینهٔ <b>اتصال حساب به تلگرام</b> را بزن و بعد لینک را باز کن و Start را انتخاب کن.\n\nبعد از اتصال، دکمه‌های مدیریت کارها و یادداشت‌ها همین‌جا در دسترست هستند.\n\n🏠 با دکمهٔ «داشبورد من» هم هر وقت خواستی به برنامه برگرد.";
   await sendMessage(chatId, text, { parse_mode: "HTML" });
 }
@@ -720,7 +720,7 @@ async function sendRecall(data: Record<string, unknown>, chatId: number) {
   await sendMessage(chatId, `یادداشت‌های ذخیره‌شده 🧠\n${body || "هنوز یادداشتی ذخیره نکردی."}`);
 }
 
-const voiceHelp = "🎙 ویس فارسی تا ۶۰ ثانیه بفرست. صدا با Groq به متن تبدیل و فرمان روشن خودکار ثبت می‌شود.\n• هر شنبه و دوشنبه ساعت ۵ عصر کلاس دارم برای ۸ نوبت (پیش‌فرض ۸ نوبت)\n• وظیفه خرید کتاب\n• فردا ساعت ۹ صبح یادم بنداز برم بانک\n• فردا از ساعت ۳ تا ۵ کلاس دارم\n• یادداشت ایده برای پروژه";
+const voiceHelp = "🎙 ویس فارسی تا ۶۰ ثانیه بفرست. صدا به‌صورت آنلاین به متن تبدیل و فرمان روشن خودکار ثبت می‌شود.\n• هر شنبه و دوشنبه ساعت ۵ عصر کلاس دارم برای ۸ نوبت (پیش‌فرض ۸ نوبت)\n• وظیفه خرید کتاب\n• فردا ساعت ۹ صبح یادم بنداز برم بانک\n• فردا از ساعت ۳ تا ۵ کلاس دارم\n• یادداشت ایده برای پروژه";
 async function processVoice(chatId:number, source:any){
   if(source.chat?.type!=="private" || source.from?.id!==chatId || !source.voice?.file_id)return;
   const userId=await userForChat(chatId);
@@ -896,7 +896,7 @@ async function processMessage(message: Record<string, unknown>) {
   }
   if (text === "🏠 داشبورد من") return await sendDashboardButton(chatId);
   if (/^(ℹ️ راهنما|\/help)(?:\s|$)/.test(text)) {
-    return await sendMessage(chatId, voiceHelp+"\n\nاز دکمه‌های پایین برای کارها، یادآورها، یادداشت‌ها، تقویم، رویدادها، تحقیق وب و گزارش استفاده کن. برای دستیار هم پیام معمولی بفرست.\nپرسش‌های روز ممکن است جست‌وجوی زنده کنند؛ هر جست‌وجوی انجام‌شده حدود ۰٫۰۰۷ دلار از اعتبار OpenRouter کم می‌کند.\nیادآور طبیعی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم». رویداد طبیعی: «فردا ساعت ۵ جلسه با علی دارم» یا «۱۱ آذر ساعت ۱۵:۳۰ وقت دکتر دارم».\nمیان‌برهای متنی: /task، /done، /remind، /note، /recall، /cal، /event، /research، /report");
+    return await sendMessage(chatId, voiceHelp+"\n\nاز دکمه‌های پایین برای کارها، یادآورها، یادداشت‌ها، تقویم، رویدادها، تحقیق وب و گزارش استفاده کن. برای دستیار هم پیام معمولی بفرست.\nبرای اطلاعات به‌روز، از دکمهٔ «تحقیق» استفاده کن.\nیادآور طبیعی: «فردا ساعت ۵ عصر یادم بنداز کتابم رو ببرم». رویداد طبیعی: «فردا ساعت ۵ جلسه با علی دارم» یا «۱۱ آذر ساعت ۱۵:۳۰ وقت دکتر دارم».\nمیان‌برهای متنی: /task، /done، /remind، /note، /recall، /cal، /event، /research، /report");
   }
 
   const userId = await userForChat(chatId);
@@ -940,7 +940,7 @@ async function processMessage(message: Record<string, unknown>) {
   if (replyTo?.text === ADD_REMINDER_PROMPT) return await addScheduleItem(userId, data, "reminders", text, chatId);
   if (replyTo?.text === ADD_EVENT_PROMPT) return await addScheduleItem(userId, data, "events", text, chatId);
   if (replyTo?.text === ADD_NOTE_PROMPT) return await addNote(userId, data, text, chatId);
-  if (replyTo?.text === RESEARCH_PROMPT) return await sendMessage(chatId, await answerWithOpenRouter(userId,text, true));
+  if (replyTo?.text === RESEARCH_PROMPT || replyTo?.text?.startsWith("🔎 پرسشت را برای جست‌وجوی زنده بفرست؛")) return await sendMessage(chatId, await answerWithOpenRouter(userId,text, true));
 
   const taskArgument = text.match(/^\/task\s+(.{1,180})$/s);
   if (text === "➕ کار جدید" || text === "/task") {

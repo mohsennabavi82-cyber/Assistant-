@@ -201,7 +201,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return response({ error: "POST required" }, 405, origin);
 
   const apiKey = Deno.env.get("OPENROUTER_API_KEY");
-  if (!apiKey) return response({ error: "کلید OpenRouter در Supabase تنظیم نشده است." }, 503, origin);
+  if (!apiKey) return response({ error: "دستیار فعلاً در دسترس نیست." }, 503, origin);
 
   try {
     const body = await req.json();
@@ -282,21 +282,10 @@ Deno.serve(async (req: Request) => {
         status: upstream.status,
         message: upstreamMessage.slice(0, 500),
       }));
-      const friendly = upstream.status === 401
-        ? "کلید OpenRouter معتبر نیست یا برای این پروژه فعال نشده است."
-        : upstream.status === 402
-        ? "اعتبار یا بودجهٔ OpenRouter کافی نیست."
-        : upstream.status === 403
-        ? "OpenRouter دسترسی این کلید یا مدل را رد کرده است."
-        : upstream.status === 404
-        ? "مدل انتخاب‌شده در OpenRouter پیدا نشد یا در دسترس نیست."
-        : upstream.status === 429
-        ? "سهمیه یا محدودیت درخواست OpenRouter پر شده؛ کمی بعد دوباره امتحان کن."
-        : "OpenRouter درخواست را نپذیرفت.";
-      const safeDetail = upstreamMessage.replaceAll(apiKey, "[hidden]").replace(/[\r\n]+/g, " ").slice(0, 240);
-      const detail = safeDetail ? ` — ${safeDetail}` : "";
-      // Return a readable provider error to the authenticated app instead of Supabase's generic non-2xx message.
-      return response({ error: `${friendly} (کد OpenRouter: ${upstream.status})${detail}`, providerStatus: upstream.status }, 200, origin);
+      const friendly = upstream.status === 429
+        ? "درخواست‌ها زیاد است. کمی بعد دوباره امتحان کن."
+        : "فعلاً پاسخی از دستیار دریافت نشد. کمی بعد دوباره امتحان کن.";
+      return response({ error: friendly, providerStatus: upstream.status }, 200, origin);
     }
     const result = await upstream.json();
     const message = result?.choices?.[0]?.message;
@@ -326,8 +315,8 @@ Deno.serve(async (req: Request) => {
     const timedOut = error instanceof DOMException && error.name === "TimeoutError";
     return response({
       error: timedOut
-        ? "پاسخ‌گویی OpenRouter بیش از ۶۰ ثانیه طول کشید؛ دوباره امتحان کن."
-        : "ارتباط با OpenRouter ناموفق بود. لطفاً دوباره امتحان کن.",
+        ? "پاسخ‌گویی دستیار بیش از ۶۰ ثانیه طول کشید؛ دوباره امتحان کن."
+        : "ارتباط با دستیار ناموفق بود. لطفاً دوباره امتحان کن.",
     }, 200, origin);
   }
 });
