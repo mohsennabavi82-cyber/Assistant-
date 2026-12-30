@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a1c">
+<title>نصب LIFEOS روی آیفون</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LIFEOS">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="../lifeos.webmanifest">
+<script>if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)location.replace('../LIFEOS-dark2.html')</script>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f5f5ff;background:radial-gradient(ellipse at 75% 0%,#282662,transparent 58%),#070a1c;font:15px/1.85 -apple-system,BlinkMacSystemFont,Tahoma,sans-serif;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:calc(22px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+main{max-width:430px;width:100%;text-align:center}img{border-radius:24px;box-shadow:0 12px 40px #514eff42}h1{font-size:23px;margin:6px 0}p{color:#bdc6e7;margin:4px 0}ol{list-style:none;padding:6px 16px;margin:20px 0;text-align:right;border-radius:22px;border:1px solid #939fff38;background:linear-gradient(150deg,#252853bb,#11142fe0)}li{display:flex;align-items:flex-start;gap:12px;padding:14px 0}li+li{border-top:1px solid #9aabff21}i{flex:none;font:700 15px/32px -apple-system,sans-serif;width:32px;text-align:center;border-radius:11px;background:#755bff35;color:#c2b9ff}strong{color:#80e7ff}svg{vertical-align:middle;color:#80e7ff}a,button{display:block;width:100%;text-decoration:none;font:inherit;font-weight:bold;color:white;border:1px solid #8892ff40;border-radius:15px;padding:10px;cursor:pointer;background:linear-gradient(110deg,#5b4be5,#8354ef)}button{margin-top:10px;background:#a2abff10;font-size:14px}small{display:block;margin-top:16px;color:#a8b4d2}a:active,button:active{transform:translateY(2px)}
+</style>
+</head>
+<body><main>
+<img width="88" height="88" src="../apple-touch-icon.png" alt="">
+<h1>نصب LIFEOS روی آیفون</h1>
+<p>نسخهٔ وب را به صفحهٔ اصلی گوشی اضافه کن.</p>
+<ol>
+<li><i>۱</i><span>همین لینک را در <strong>Safari</strong> باز کن. اگر داخل تلگرام هستی، لینک را از پایین کپی کن و در Safari باز کن.</span></li>
+<li><i>۲</i><span>روی <strong>Share</strong> <svg width="21" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V2m-4 4 4-4 4 4M7 10H4v12h16V10h-3"/></svg> بزن. اگر این گزینه را نمی‌بینی، اول منوی سه‌نقطه را باز کن.</span></li>
+<li><i>۳</i><span>گزینهٔ <strong dir="ltr">Add to Home Screen</strong> را انتخاب کن. اگر <bdi>Open as Web App</bdi> را دیدی، روشنش کن و <strong>Add</strong> را بزن.</span></li>
+</ol>
+<a href="../LIFEOS-dark2.html">ورود مستقیم به LIFEOS</a>
+<button id="copy" aria-live="polite">کپی لینک نصب آیفون</button>
+<small>حالا آیکون LIFEOS را روی صفحهٔ اصلی لمس کن و با حساب خودت وارد شو. ویجت و اعلان‌های مخصوص اندروید در این نسخه فعال نیستند.</small>
+</main><script>
+document.getElementById('copy').onclick=async function(){
+ const link=new URL('./',location.href).href;
+ try{await navigator.clipboard.writeText(link);this.textContent='لینک کپی شد ✓'}catch{prompt('لینک نصب را کپی کن',link)}
+};
+</script></body></html>

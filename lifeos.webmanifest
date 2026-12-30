@@ -1,0 +1,19 @@
+{
+  "name": "LIFEOS",
+  "short_name": "LIFEOS",
+  "lang": "fa",
+  "dir": "rtl",
+  "id": "./LIFEOS-dark2.html",
+  "start_url": "./LIFEOS-dark2.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#070a1c",
+  "background_color": "#070a1c",
+  "icons": [
+    {
+      "src": "./apple-touch-icon.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    }
+  ]
+}

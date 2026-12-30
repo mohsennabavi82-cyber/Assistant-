@@ -1,8 +1,8 @@
 // Cache only public LIFEOS assets. Session responses and user data never go here.
-const name='lifeos-shell-1';
+const name='lifeos-shell-2';
 const base=self.registration.scope;
 const page=new URL('LIFEOS-dark2.html',base);
-const files=['LIFEOS-dark2.html','supabase-app.js?offline=1','lifeos-sdk-2.57.0.js','supabase-config.js','plus-update.js'].map(x=>new URL(x,base).href);
+const files=['LIFEOS-dark2.html','supabase-app.js?offline=1&stats=3','lifeos.webmanifest','apple-touch-icon.png','ios/','lifeos-sdk-2.57.0.js','supabase-config.js','plus-update.js'].map(x=>new URL(x,base).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const shell=await caches.open(name);
   await shell.addAll(files.map(url=>new Request(url,{cache:'reload'})));

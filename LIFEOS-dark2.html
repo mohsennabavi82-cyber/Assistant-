@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#070a1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LIFEOS">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./lifeos.webmanifest">
 <meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -1901,6 +1907,7 @@ async function loadSmartSuggestion(force=false){
 
 let aboutFrom='dashboard';
 const plusDownload='https://mohsennabavi82-cyber.github.io/Assistant-/downloads/LIFEOS-Plus.apk';
+const iphoneInstall="https://mohsennabavi82-cyber.github.io/Assistant-/ios/";
 async function copyAbout(value){
   try{await navigator.clipboard.writeText(value);toast('کپی شد')}
   catch{const box=document.createElement('textarea');box.value=value;box.style.cssText='position:fixed;top:10%;left:10%;width:80%;z-index:500';document.body.append(box);box.select();
@@ -1960,7 +1967,7 @@ function aboutPage(){
  <h4>نسخهٔ ۱.۲.۰</h4>
  <p>با ویجت «امروز» می‌توانی روی صفحهٔ اصلی گوشی بین برنامه‌هایت حرکت کنی و کارهای انجام‌شده را همان‌جا تیک بزنی. برای باز کردن برنامه، بالای ویجت را لمس کن.</p>
  <p>در LIFEOS می‌توانی کارهای بزرگ را به قدم‌های کوچک تقسیم کنی، با «نجات روز» برای وقت باقی‌مانده‌ات برنامه بچینی و با پیام متنی یا صوتی در تلگرام کارهایت را ثبت کنی.</p>
- <p>${/Android/i.test(navigator.userAgent)&&/^(alerts-\d+|20261130-settings-order)$/.test(tag)?'<button class="btn btn-primary" data-check-update>بررسی به‌روزرسانی</button>':'<a class="btn btn-primary" href="'+plusDownload+'">دانلود نسخهٔ اندروید</a>'}</p>`,true)+
+ <p>${/Android/i.test(navigator.userAgent)&&/^(alerts-\d+|20261130-settings-order)$/.test(tag)?'<button class="btn btn-primary" data-check-update>بررسی به‌روزرسانی</button>':'<a class="btn btn-primary" href="'+plusDownload+'">دانلود نسخهٔ اندروید</a>'} <a class="btn btn-ghost" href="${iphoneInstall}" style="margin-top:8px">نصب روی آیفون</a></p>`,true)+
  section('alert','سؤالات متداول',`
  <h4>آیا استفاده از LIFEOS رایگان است؟</h4>در حال حاضر امکانات برنامه به‌صورت رایگان ارائه می‌شوند. برخی قابلیت‌های هوش مصنوعی محدودیت مصرف دارند.
  <h4>آیا به اینترنت نیاز دارم؟</h4>برای ورود، همگام‌سازی، هوش مصنوعی و ارتباط با سرور به اینترنت نیاز داری. اعلان‌هایی که قبلاً روی گوشی زمان‌بندی شده‌اند می‌توانند بدون اینترنت نیز اجرا شوند.
@@ -1978,7 +1985,8 @@ function aboutPage(){
  ${support('گزارش مشکل','سلام، در LIFEOS با این مشکل روبه‌رو شدم. ')}
  ${support('پیشنهاد قابلیت جدید','سلام، پیشنهادم برای LIFEOS اینه که ')}`)+
  section('plus','معرفی به دوستان',`<p>اگر LIFEOS به مدیریت بهتر روزهایت کمک کرده، آن را با دوستانت به اشتراک بگذار. شاید همین معرفی کوچک، شروع یک زندگی منظم‌تر برای یک نفر دیگر باشد.</p>
- <button class="btn btn-primary" data-share-plus>اشتراک‌گذاری LIFEOS</button><button class="btn btn-ghost" data-copy-plus>کپی لینک دانلود</button>`)+
+ <button class="btn btn-primary" data-share-plus>اشتراک‌گذاری اندروید</button><button class="btn btn-ghost" data-copy-plus>کپی لینک اندروید</button>
+ <button class="btn btn-primary" data-share-ios>اشتراک‌گذاری آیفون</button><button class="btn btn-ghost" data-copy-ios>کپی لینک آیفون</button>`)+
  '<footer dir="ltr"><strong>LIFEOS+</strong><br>Designed &amp; Developed by <strong>Mohsen Nabavi</strong><br>Made with 💜 in Iran<br>© 2026 LIFEOS</footer>';
 }
 const portraitThemes=['linear-gradient(145deg,#38ccff,#8364ff 65%,#ba79ff)','linear-gradient(145deg,#1ddacf,#1264b9)','linear-gradient(145deg,#ff9485,#ac3c9b)','linear-gradient(145deg,#fcba57,#ce5d36)'];
@@ -3186,6 +3194,12 @@ document.addEventListener('click',e=>{
   let el;
   if(el=c('[data-jalali-toggle],.jalali-date-display')){e.preventDefault();openLifeDate(el.closest('.jalali-date-wrap'));return}
   if(el=c('[data-example]')){void copyAbout(el.querySelector('span').textContent);return}
+  if(c('[data-copy-ios]')){void copyAbout(iphoneInstall);return}
+  if(c('[data-share-ios]')){
+    if(navigator.share)navigator.share({title:'LIFEOS',text:'نصب LIFEOS روی آیفون',url:iphoneInstall}).catch(err=>{if(err.name!=='AbortError')void copyAbout(iphoneInstall)});
+    else void copyAbout(iphoneInstall);
+    return;
+  }
   if(c('[data-copy-plus]')){void copyAbout(plusDownload);return}
   if(c('[data-share-plus]')){
     if(navigator.share)navigator.share({title:'LIFEOS+',text:'دانلود LIFEOS+',url:plusDownload}).catch(err=>{if(err.name!=='AbortError')void copyAbout(plusDownload)});
