@@ -803,6 +803,10 @@ body[data-size] .task-copy,body[data-size] .profile-body{overflow-wrap:anywhere}
 #ownerPanel progress{display:block;width:100%;height:9px;margin:12px 0;accent-color:#6edfe7}
 #ownerPanel p{font-size:12px;line-height:1.85}
 #ownerPanel [role=status]{color:#a5deff}
+#ownerPanel .provider-card{padding:12px;border:1px solid #82ceff35;background:#080e312e;border-radius:17px;margin:12px 0}
+#ownerPanel .provider-card h3{margin:0;color:#afe6ff}
+#ownerPanel .provider-card .owner-grid div:nth-child(2){background:#12cbbb16}
+#ownerPanel .provider-card small{font-size:12px}
 .life-actions{padding:20px;max-height:88dvh;overflow:auto;overflow-wrap:anywhere;font:inherit}
 .life-actions header,.life-actions .action-row{display:flex;align-items:center;gap:12px;justify-content:space-between}
 .life-actions header{font-size:18px}.life-actions label{flex:1;min-width:0;display:block;font-size:13px}
@@ -2234,6 +2238,24 @@ function openOwnerPanel(){
   function group(title,values){
     return '<h3>'+title+'</h3><div class="owner-grid">'+values.map(([label,n])=>'<div><b>'+fmt(n)+'</b><small>'+label+'</small></div>').join('')+'</div>';
   }
+  function quotaCards(report){
+    const today=report.at.slice(0,10);
+    const card=(id,label)=>{
+      const r=report.meters[id],q=id==='openrouter'?report.openrouter:r;
+      const calls=r?.seen?.slice(0,10)===today?r.calls:0;
+      const valid=q?.reported&&Number.isFinite(q.ceiling)&&q.ceiling>0&&Number.isFinite(q.remaining);
+      const used=valid?(q.used??(q.ceiling-q.remaining)):0;
+      const age=valid&&Date.parse(report.at)-Date.parse(q.reported)>86400000;
+      const note=id==='openrouter'?'درخواست‌های رایگان روز جاری به وقت UTC':id==='groq_text'?'مدل GPT-OSS 120B · سهمیهٔ روزانهٔ درخواست':'مدل Whisper Large V3 Turbo · سهمیهٔ روزانهٔ درخواست';
+      return '<section class="provider-card"><h3>'+label+'</h3><p>'+note+'</p>'+
+        (valid?'<div class="owner-grid">'+[['مصرف‌شده',used],['باقی‌مانده',q.remaining],['سقف روزانه',q.ceiling]].map(([k,v])=>'<div><b>'+fmt(v)+'</b><small>'+k+'</small></div>').join('')+'</div>'+
+        '<progress style="accent-color:'+(q.remaining<=q.ceiling*.15?'#ff9b72':'#62e3cf')+'" max="'+q.ceiling+'" value="'+used+'"></progress><p>'+(age?'گزارش قدیمی · ':'آخرین گزارش · ')+stamp(q.reported)+'</p>':
+        '<p>'+(id==='openrouter'?'سرویس فعلاً آمار سهمیه را برنگرداند.':'هنوز گزارشی از سهمیهٔ این مدل دریافت نشده.')+'</p>')+
+        '<small>پاسخ‌های ثبت‌شدهٔ سرویس به LIFEOS امروز · '+fmt(calls)+'</small></section>';
+    };
+    return card('openrouter','OpenRouter')+card('groq_text','Groq · متن')+card('groq_voice','Groq · ویس')+
+      '<p>زمان نمایش به وقت تهران است. شمارش پاسخ‌های LIFEOS از زمان فعال‌سازی، شامل خطاها و با شروع روز UTC است. سهمیهٔ Groq از آخرین پاسخ هر مدل خوانده می‌شود و ممکن است تغییر کرده باشد.</p>';
+  }
   async function update(){
     refresh.disabled=true;status.textContent='در حال دریافت آمار…';
     try{
@@ -2245,9 +2267,15 @@ function openOwnerPanel(){
         '<p>هر حساب با باز کردن یا استفاده از برنامهٔ آنلاین، در هر بازه یک بار شمرده می‌شود. شروع ثبت از '+stamp(a.started)+' است. استفادهٔ صرف از ربات محاسبه نمی‌شود.</p>'+
         group('هوش مصنوعی امروز',[['درخواست مجاز',a.ai[0]],['کاربر یکتا',a.ai[1]],['به سقف رسیده',a.ai[2]]])+
         '<p>مجموع اپ و ربات، شامل درخواست‌های ناموفق پس از پذیرش. تغییر سرویس دوباره شمرده نمی‌شود.</p>'+
+        '<div data-meters role="status">در حال بررسی سهمیهٔ سرویس‌ها…</div>'+
         group('تلگرام و اعلان‌ها',[['حساب متصل',a.linked],['ارسال امروز',a.sent],['در صف آینده',a.scheduled]])+
         '<h3>فضای پایگاه داده</h3><strong>'+fmt(mb,1)+' از ۵۰۰ مگابایت · '+fmt(mb/5,1)+'٪</strong><progress max="500" value="'+Math.min(500,mb)+'"></progress><p>اندازهٔ کل پایگاه داده نسبت به ظرفیت طرح رایگان. حساب آزمایشی هم در شمارش‌ها لحاظ می‌شود.</p>';
       status.textContent='آخرین بررسی · '+stamp(a.at)+' به وقت تهران';
+      const box=main.querySelector('[data-meters]');
+      try{
+        const report=await window.readProviderMeters();
+        if(d.open&&window.mayViewStats?.())box.innerHTML=quotaCards(report);
+      }catch{box.textContent='آمار سرویس‌ها دریافت نشد. دوباره به‌روزرسانی کن.'}
     }catch{if(d.open)status.textContent='آمار تازه دریافت نشد. دوباره تلاش کن.'}
     finally{refresh.disabled=false}
   }
@@ -3228,7 +3256,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
   navigator.serviceWorker.register('./lifeos-sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>console.warn('Offline startup unavailable'));
 }
 </script>
-<script type="module" src="./supabase-app.js?offline=1&stats=1"></script>
+<script type="module" src="./supabase-app.js?offline=1&stats=2"></script>
 </body>
 </html>
 

@@ -180,6 +180,28 @@ async function sendDashboardButton(chatId: number) {
   });
 }
 
+async function measuredFetch(service:"groq_text"|"groq_voice"|"openrouter",target:string,options:RequestInit){
+  const res=await fetch(target,options);
+  const write=async()=>{
+    const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const read=(name:string)=>{
+      const value=res.headers.get("x-ratelimit-"+name+"-requests");
+      return value&&/^\d+$/.test(value)&&Number.isSafeInteger(+value)?+value:null;
+    };
+    const result=await fetch(Deno.env.get("SUPABASE_URL")+"/rest/v1/rpc/lifeos_record_provider",{
+      method:"POST",redirect:"error",signal:AbortSignal.timeout(4000),
+      headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},
+      body:JSON.stringify({p_service:service,p_ok:res.ok,p_limit:service==="openrouter"?null:read("limit"),p_remaining:service==="openrouter"?null:read("remaining")})
+    });
+    if(!result.ok)console.warn("provider meter status",result.status);
+    await result.body?.cancel();
+  };
+  const task=write().catch(()=>console.warn("provider meter unavailable"));
+  const runtime=(globalThis as any).EdgeRuntime;
+  if(runtime?.waitUntil)runtime.waitUntil(task);
+  else await task;
+  return res;
+}
 async function answerWithOpenRouter(userId:string, prompt: string, forceWebSearch = false) {
   if(!await db("rpc/lifeos_ai_allow",{method:"POST",body:JSON.stringify({p_user:userId})}))return "سقف استفاده از هوش مصنوعی ۵ درخواست در دقیقه و ۳۰ درخواست در روز است. بعداً دوباره امتحان کن.";
   const apiKey = Deno.env.get("OPENROUTER_API_KEY");
@@ -221,7 +243,7 @@ async function answerWithOpenRouter(userId:string, prompt: string, forceWebSearc
       ...(webSearch?{tools:[{type:"browser_search"}]}:{})
     }:requestBody;
     try{
-      const upstream=await fetch(url,{
+      const upstream=await measuredFetch(backup?"groq_text":"openrouter",url,{
         method:"POST",redirect:"error",signal:AbortSignal.timeout(backup?(webSearch?20000:13000):12000),
         headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","X-Title":"LIFEOS Telegram"},
         body:JSON.stringify(body)
@@ -756,7 +778,7 @@ async function transcribeVoice(chatId:number,userId:string,source:any,edit:(text
     form.set("file",new Blob([blob],{type:"audio/ogg"}),"voice.ogg");
     form.set("model","whisper-large-v3-turbo");
     form.set("language","fa");
-    const result=await fetch("https://api.groq.com/openai/v1/audio/transcriptions",{
+    const result=await measuredFetch("groq_voice","https://api.groq.com/openai/v1/audio/transcriptions",{
       method:"POST",headers:{Authorization:"Bearer "+key},body:form,signal:AbortSignal.timeout(25000)});
     if(!result.ok){
       console.warn("voice transcription HTTP",result.status);

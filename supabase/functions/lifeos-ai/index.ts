@@ -7,6 +7,7 @@ const allowedOrigins = new Set([
 function response(data: unknown, status: number, origin: string | null) {
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control":"no-store",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
@@ -35,6 +36,46 @@ function suggestionStats(prompt: string, input?: unknown) {
   }
 }
 
+async function measuredFetch(service:"groq_text"|"groq_voice"|"openrouter",target:string,options:RequestInit){
+  const res=await fetch(target,options);
+  const write=async()=>{
+    const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const read=(name:string)=>{
+      const value=res.headers.get("x-ratelimit-"+name+"-requests");
+      return value&&/^\d+$/.test(value)&&Number.isSafeInteger(+value)?+value:null;
+    };
+    const result=await fetch(Deno.env.get("SUPABASE_URL")+"/rest/v1/rpc/lifeos_record_provider",{
+      method:"POST",redirect:"error",signal:AbortSignal.timeout(4000),
+      headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},
+      body:JSON.stringify({p_service:service,p_ok:res.ok,p_limit:service==="openrouter"?null:read("limit"),p_remaining:service==="openrouter"?null:read("remaining")})
+    });
+    if(!result.ok)console.warn("provider meter status",result.status);
+    await result.body?.cancel();
+  };
+  const task=write().catch(()=>console.warn("provider meter unavailable"));
+  const runtime=(globalThis as any).EdgeRuntime;
+  if(runtime?.waitUntil)runtime.waitUntil(task);
+  else await task;
+  return res;
+}
+async function readProviderLimits(req:Request,origin:string|null,apiKey:string){
+  const check=await fetch(Deno.env.get("SUPABASE_URL")+"/rest/v1/rpc/lifeos_owner_meters",{
+    method:"POST",redirect:"error",signal:AbortSignal.timeout(5000),
+    headers:{apikey:Deno.env.get("SUPABASE_ANON_KEY")!,Authorization:req.headers.get("authorization")||"","Content-Type":"application/json"},body:"{}"
+  });
+  if(!check.ok)return response({error:"Access denied"},403,origin);
+  const meters=await check.json();
+  let openrouter=null;
+  try{
+    const r=await fetch("https://openrouter.ai/api/v1/key",{headers:{Authorization:"Bearer "+apiKey},redirect:"error",signal:AbortSignal.timeout(6500)});
+    if(r.ok){
+      const q=(await r.json())?.data?.free_model_daily_requests;
+      if(q&&[q.used,q.limit,q.remaining].every(x=>Number.isSafeInteger(x)&&x>=0))
+        openrouter={used:q.used,ceiling:q.limit,remaining:q.remaining,reported:new Date().toISOString()};
+    }else await r.body?.cancel();
+  }catch{console.warn("provider key counters unavailable")}
+  return response({meters,openrouter,at:new Date().toISOString()},200,origin);
+}
 function textProviders(allowGroq:boolean){
   const key=allowGroq?Deno.env.get("GROQ_API_KEY")?.trim():"";
   return ["nvidia/nemotron-3.5-lightning:free",key?"openai/gpt-oss-120b":"openrouter/free"];
@@ -44,7 +85,7 @@ function textRequest(model:string,apiKey:string,timeout:number,body:Record<strin
   const url=groq?"https://api.groq.com/openai/v1/chat/completions":"https://openrouter.ai/api/v1/chat/completions";
   const key=groq?Deno.env.get("GROQ_API_KEY")?.trim():apiKey;
   if(!key)throw Error("provider unavailable");
-  return fetch(url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(timeout),
+  return measuredFetch(groq?'groq_text':'openrouter',url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(timeout),
     headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
     body:JSON.stringify(groq?{model,messages:body.messages,temperature:body.temperature,max_completion_tokens:1800,reasoning_effort:"low"}:body)});
 }
@@ -164,6 +205,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
+    if(body?.kind==="owner_meters")return await readProviderLimits(req,origin,apiKey);
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const webSearch = body.webSearch === true;
     if (prompt.length < 2) return response({ error: "پرسش کوتاه یا خالی است." }, 400, origin);
@@ -215,7 +257,7 @@ Deno.serve(async (req: Request) => {
       requestBody.max_tool_calls = 1;
     }
 
-    const upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const upstream = await measuredFetch("openrouter","https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,

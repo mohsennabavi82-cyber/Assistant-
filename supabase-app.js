@@ -26,6 +26,17 @@ async function recordVisit(){
   finally{if(visitPending===req)visitPending=null}
 }
 window.mayViewStats=()=>Boolean(ownerSession&&ownerSession===state?.id&&ownerSession===window.lifeosUser?.id&&navigator.onLine);
+window.readProviderMeters=async()=>{
+  const epoch=generation;
+  if(!window.mayViewStats())throw Error('session');
+  const {data,error}=await supabase.functions.invoke("lifeos-ai",{body:{kind:"owner_meters"}});
+  if(epoch!==generation||!window.mayViewStats())throw Error('session');
+  if(error||!data?.meters){
+    if([401,403].includes(error?.context?.status))resetPanel();
+    throw Error('meters');
+  }
+  return data;
+};
 window.readOwnerStats=async()=>{
   const epoch=generation;
   if(!window.mayViewStats())throw Error('session');
