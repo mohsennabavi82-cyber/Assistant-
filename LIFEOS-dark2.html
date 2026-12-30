@@ -1696,7 +1696,7 @@ function openBreakdown(id){
   if(!task)return;
   const owner=window.lifeosUser?.id,title=task.title;
   const d=actionSheet('کمکم کن شروع کنم'),main=d.querySelector('main'),status=d.querySelector('p');
-  main.innerHTML='<h3>'+esc(title)+'</h3><button class="btn btn-ghost" data-ai>پیشنهاد اختصاصی با هوش مصنوعی</button><p>با این انتخاب فقط عنوان این کار از بین اطلاعاتت به OpenRouter ارسال می‌شود.</p><div data-steps></div>';
+  main.innerHTML='<h3>'+esc(title)+'</h3><button class="btn btn-ghost" data-ai>پیشنهاد اختصاصی با هوش مصنوعی</button><p>با این انتخاب فقط عنوان این کار از بین اطلاعاتت به OpenRouter و در صورت نیاز به Groq ارسال می‌شود.</p><div data-steps></div>';
   const list=main.querySelector('[data-steps]'),ai=main.querySelector('[data-ai]');
   function show(items,msg){
     list.innerHTML=items.map((s,i)=>actionRow(s,'قدم '+faNum(i+1),i)).join('');
@@ -1717,13 +1717,13 @@ function openBreakdown(id){
     let timer,edited=false;
     list.oninput=()=>{edited=true};
     try{
-      const prompt='LIFEOS_STEPS_V1:'+title.slice(0,1180);
+      const prompt='LIFEOS_STEPS_V2:'+title.slice(0,1180);
       const result=await Promise.race([window.askOpenRouter(prompt,{}),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),41000)})]);
       if(!d.open)return;
       const items=JSON.parse(result.answer.match(/\[[\s\S]*\]/)[0]);
       if(!Array.isArray(items)||items.length<3||items.length>5||items.some(x=>typeof x!=='string'||x.trim().length<3||x.length>130||/https?:|[<>]/i.test(x)))throw Error();
       if(edited)status.textContent='ویرایش‌هایت حفظ شد. برای جایگزینی، پیشنهاد را دوباره بزن.';
-      else {manual.hidden=true;show(items,'پیشنهاد هوش مصنوعی · قبل از ثبت، قدم‌ها را بررسی کن.')}
+      else {manual.hidden=true;show(items,result.model?.startsWith('groq/')?'پیشنهاد هوش مصنوعی Groq · قبل از ثبت، قدم‌ها را بررسی کن.':'پیشنهاد هوش مصنوعی · قبل از ثبت، قدم‌ها را بررسی کن.')}
     }catch(err){status.textContent=String(err?.message).includes('سقف استفاده')?err.message:!navigator.onLine?'اینترنت قطع است. می‌توانی قدم‌ها را دستی بنویسی.':'پیشنهاد اختصاصی آماده نشد. دوباره تلاش کن یا قدم‌ها را دستی بنویس.'}
     finally{clearTimeout(timer);ai.disabled=false}
   };
@@ -1921,7 +1921,7 @@ function aboutPage(){
  <h4>ذخیره‌سازی اطلاعات</h4>وظایف، یادداشت‌ها، رویدادها و یادآورهای هر حساب در فضای ابری Supabase ذخیره می‌شوند. برای افزایش سرعت، بخشی از اطلاعات همگام‌شده روی دستگاهت نیز نگهداری می‌شود.
  <h4>دسترسی به اطلاعات</h4>با ورود به همان حساب کاربری از دستگاه‌های دیگر به اطلاعات ذخیره‌شده‌ات دسترسی داری. خروج از حساب یا حذف اپلیکیشن، اطلاعات ذخیره‌شده در فضای ابری را حذف نمی‌کند.
  <h4>پردازش اطلاعات</h4>برای ارائهٔ بعضی قابلیت‌ها، اطلاعات موردنیاز آن قابلیت توسط سرویس‌های مرتبط پردازش می‌شود.
- <ul><li>Supabase برای ذخیره‌سازی و مدیریت حساب</li><li>Telegram برای ارتباط با ربات و ارسال پیام‌ها</li><li>OpenRouter برای پردازش درخواست‌های هوش مصنوعی</li><li>Groq برای تبدیل پیام صوتی به متن</li></ul>
+ <ul><li>Supabase برای ذخیره‌سازی و مدیریت حساب</li><li>Telegram برای ارتباط با ربات و ارسال پیام‌ها</li><li>OpenRouter برای پردازش درخواست‌های هوش مصنوعی</li><li>Groq برای تبدیل پیام صوتی به متن و پردازش جایگزین پیشنهادها و قدم‌های وظیفه</li></ul>
  <h4>توصیه‌های امنیتی</h4><ul><li>رمز عبور و لینک اختصاصی اتصال تلگرام را با کسی به اشتراک نگذار.</li><li>اطلاعات بانکی، رمزها و اطلاعات بسیار حساس را به دستیار هوشمند نده.</li><li>در دستگاه‌های مشترک از حساب خود خارج شو.</li></ul>`)+
  section('clock','تازه‌های LIFEOS',`
  <h4>۱.۲.۰ · فهرست ویجت امروز</h4>برای دیدن ادامهٔ برنامه‌ها داخل ویجت بالا و پایین بکش. با لمس مربع، وظیفه انجام می‌شود و با لمس سربرگ، برنامه باز می‌شود.

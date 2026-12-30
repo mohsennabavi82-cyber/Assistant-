@@ -35,6 +35,19 @@ function suggestionStats(prompt: string, input?: unknown) {
   }
 }
 
+function textProviders(allowGroq:boolean){
+  const key=allowGroq?Deno.env.get("GROQ_API_KEY")?.trim():"";
+  return ["nvidia/nemotron-3.5-lightning:free",key?"openai/gpt-oss-120b":"openrouter/free"];
+}
+function textRequest(model:string,apiKey:string,timeout:number,body:Record<string,unknown>){
+  const groq=model==="openai/gpt-oss-120b";
+  const url=groq?"https://api.groq.com/openai/v1/chat/completions":"https://openrouter.ai/api/v1/chat/completions";
+  const key=groq?Deno.env.get("GROQ_API_KEY")?.trim():apiKey;
+  if(!key)throw Error("provider unavailable");
+  return fetch(url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(timeout),
+    headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
+    body:JSON.stringify(groq?{model,messages:body.messages,temperature:body.temperature,max_completion_tokens:1800,reasoning_effort:"low"}:body)});
+}
 async function suggest(stats: NonNullable<ReturnType<typeof suggestionStats>>, apiKey: string, origin: string | null) {
   const {total,done,open,late,upcoming,due,high}=stats;
   const fallback = !total ? "یک کار کوچک برای امروز ثبت کن. اولین قدم را طوری انتخاب کن که در پنج دقیقه بتوانی انجامش بدهی."
@@ -50,25 +63,21 @@ async function suggest(stats: NonNullable<ReturnType<typeof suggestionStats>>, a
     return response({answer:fallback,model:"local-stats",sources:[]},200,origin)
   };
   if(!total || !open)return local();
-  const models=["nvidia/nemotron-3.5-lightning:free","openrouter/free"];
+  const models=textProviders(true);
   for(const [index,model] of models.entries()){
     try{
-      const upstream=await fetch("https://openrouter.ai/api/v1/chat/completions",{
-        method:"POST",signal:AbortSignal.timeout(index?12000:24000),
-        headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json","X-Title":"LIFEOS"},
-        body:JSON.stringify({
+      const upstream=await textRequest(model,apiKey,index?14000:21000,{
           model,max_tokens:index?2400:3000,temperature:0.35,
           ...(index?{}:{reasoning:{enabled:false}}),
           messages:[
             {role:"system",content:"برای یک فارسی‌زبان یک راهکار کوتاه و عملی بنویس. مستقیم با فعل دوم شخص مفرد و لحن دوستانه صحبت کن. فقط یک یا دو جملهٔ کامل، حداکثر ۳۵ کلمه. روش انجام کار را در دو گام توضیح بده. یک بازهٔ زمانی کوتاه به دقیقه با رقم فارسی بده. مخاطب از قبل یک کار انتخاب کرده است. مثال سبک پاسخ: «تایمر را روی ۱۰ دقیقه بگذار. سخت‌ترین بخش کار را به یک سؤال تبدیل کن و اولین جواب را حتی اگر ناقص است بنویس.» متن مثال را تکرار نکن. از دستور مبهم مثل «اولویت‌بندی کن» یا «سریع انجام بده»، مقدمه، عنوان، فهرست، آمار، ساختن نام کار و حدس‌زدن ساعت روز پرهیز کن."},
             {role:"user",content:late&&due?"یک کار عقب‌افتاده را انتخاب کرده‌ام و کار دیگری هم امروز موعد دارد. چطور طی ۱۰ دقیقه این کار را جلو ببرم؟":late?"اولین قدم برای پیش بردن همین کار عقب‌افتاده در ۱۰ دقیقه چیست؟":due?"مهلت این کار امروز تمام می‌شود. در ۱۵ دقیقه چه کار کنم تا به نتیجهٔ قابل تحویل برسم؟":high?"برای شروع یک کار مهم یک روش کاربردی بده.":upcoming?"چطور روی کاری با مهلت نزدیک پیشرفت کنم؟":"چطور یکی از کارهای باز را به یک قدم ساده تبدیل کنم؟"}
           ]
-        })
       });
       if(!upstream.ok){
         console.warn("suggestion provider status",index,upstream.status);
         await upstream.body?.cancel();
-        if([401,402,403,429].includes(upstream.status))break;
+        if([401,402,403,429].includes(upstream.status)&&models[1]==="openrouter/free")break;
         continue
       }
       const result=await upstream.json(),choice=result?.choices?.[0];
@@ -76,7 +85,7 @@ async function suggest(stats: NonNullable<ReturnType<typeof suggestionStats>>, a
       const text=(Array.isArray(raw)?raw.filter(p=>p?.type==="text").map(p=>p.text).join(" "):typeof raw==="string"?raw:"").replace(/\*\*/g,"").trim().replace(/^(بسیار عالی|عالیه|حتماً|حتما|آفرین)[!،.\s]+/u,"");
       if(choice?.finish_reason==="stop" && text.length>=15 && text.length<=300 && (text.match(/[آ-ی]/g)||[]).length>=12 && text.split(/\s+/).length<=45 && /دقیقه/.test(text) && !/[،:؛-]$/.test(text) && !/<think|<analysis|https?:|\[.*\]\(/i.test(text)){
         console.info("insight:model",index,Date.now()-started);
-        return response({answer:/[.!؟…]$/.test(text)?text:text+".",model:result.model||model,sources:[]},200,origin)
+        return response({answer:/[.!؟…]$/.test(text)?text:text+".",model:model==="openai/gpt-oss-120b"?"groq/"+model:result.model||model,sources:[]},200,origin)
       }
       console.warn("suggestion incomplete",index,choice?.finish_reason||"empty");
     }catch(err){console.warn("suggestion unavailable",index,err instanceof Error?err.name:"error")}
@@ -117,30 +126,28 @@ function usableActions(steps:string[],title:string){
   return !words.length||words.some(w=>actions.some(s=>s.includes(w)));
 }
 
-async function taskActions(title:string,apiKey:string,origin:string|null){
-  for(const [index,model] of ["nvidia/nemotron-3.5-lightning:free","openrouter/free"].entries()){
+async function taskActions(title:string,apiKey:string,origin:string|null,allowGroq:boolean){
+  const models=textProviders(allowGroq);
+  for(const [index,model] of models.entries()){
     try{
-      const res=await fetch("https://openrouter.ai/api/v1/chat/completions",{
-        method:"POST",signal:AbortSignal.timeout(index?13000:21000),
-        headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json","X-Title":"LIFEOS"},
-        body:JSON.stringify({model,max_tokens:3000,temperature:0.25,...(index?{}:{reasoning:{effort:"low"}}),
-          messages:[{role:"system",content:actionInstruction},{role:"user",content:JSON.stringify(title)}]})
+      const res=await textRequest(model,apiKey,index?15000:20000,{model,max_tokens:3000,temperature:0.25,...(index?{}:{reasoning:{effort:"low"}}),
+          messages:[{role:"system",content:actionInstruction},{role:"user",content:JSON.stringify(title)}]
       });
       if(!res.ok){
         console.warn("steps status",index,res.status);
         if(res.status===429){
           const detail=await res.text();
           const daily=/daily|per.day|free-models-per-day/i.test(detail);
-          if(daily||index===1)return response({error:daily?"سقف استفادهٔ روزانهٔ مدل رایگان پر شده. بعداً امتحان کن یا قدم‌ها را دستی بنویس.":"سقف استفادهٔ مدل رایگان فعلاً پر شده. کمی بعد دوباره امتحان کن."},200,origin);
+          if((daily&&models[1]==="openrouter/free")||index===1)return response({error:daily?"سقف استفادهٔ روزانهٔ مدل رایگان پر شده. بعداً امتحان کن یا قدم‌ها را دستی بنویس.":"سقف استفادهٔ مدل رایگان فعلاً پر شده. کمی بعد دوباره امتحان کن."},200,origin);
           continue;
         }
         await res.body?.cancel();
-        if([401,402,403].includes(res.status))break;
+        if([401,402,403].includes(res.status)&&models[1]==="openrouter/free")break;
         continue;
       }
       const result=await res.json(),choice=result?.choices?.[0],raw=choice?.message?.content;
       const steps=parseActions(Array.isArray(raw)?raw.map(x=>x?.text||"").join(""):typeof raw==="string"?raw:"");
-      if(usableActions(steps,title)&&choice?.finish_reason==="stop")return response({answer:JSON.stringify(steps),model:result.model||model,sources:[]},200,origin);
+      if(usableActions(steps,title)&&choice?.finish_reason==="stop")return response({answer:JSON.stringify(steps),model:model==="openai/gpt-oss-120b"?"groq/"+model:result.model||model,sources:[]},200,origin);
       console.warn("steps incomplete",index,choice?.finish_reason||"empty");
     }catch{console.warn("steps unavailable",index)}
   }
@@ -171,9 +178,9 @@ Deno.serve(async (req: Request) => {
     if(!quota.ok)return response({error:"بررسی سهمیه ممکن نشد. دوباره تلاش کن."},200,origin);
     if(!await quota.json())return response({error:"سقف استفاده از هوش مصنوعی ۵ درخواست در دقیقه و ۳۰ درخواست در روز است. بعداً دوباره امتحان کن."},200,origin);
     const legacy="برای این عنوان وظیفه ۳ تا ۵ قدم";
-    if(!webSearch&&(prompt.startsWith("LIFEOS_STEPS_V1:")||prompt.startsWith(legacy))){
+    if(!webSearch&&(prompt.startsWith("LIFEOS_STEPS_V2:")||prompt.startsWith("LIFEOS_STEPS_V1:")||prompt.startsWith(legacy))){
       const title=prompt.startsWith(legacy)?prompt.split("عنوان "+'"').slice(1).join('عنوان "').slice(0,-1):prompt.slice("LIFEOS_STEPS_V1:".length);
-      return await taskActions(title,apiKey,origin);
+      return await taskActions(title,apiKey,origin,prompt.startsWith("LIFEOS_STEPS_V2:"));
     }
     const isSuggestion=body.kind==="daily_suggestion" || /^برای کاربر\s+LIFEOS\s+یک پیشنهاد/i.test(prompt);
     const stats=!webSearch&&isSuggestion?suggestionStats(prompt,body.stats):null;
