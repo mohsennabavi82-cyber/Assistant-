@@ -168,12 +168,55 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 }
 
+async function notifyOwnerQuotas(){
+  if(!BOT_TOKEN)return;
+  const checked=new Date();
+  const key=Deno.env.get("OPENROUTER_API_KEY")?.trim();
+  let ceiling:number|null=null,remaining:number|null=null;
+  if(key&&checked.getUTCMinutes()%5===0){
+    try{
+      const res=await fetch("https://openrouter.ai/api/v1/key",{
+        headers:{Authorization:"Bearer "+key},redirect:"error",signal:AbortSignal.timeout(4500)
+      });
+      if(res.ok){
+        const daily=(await res.json())?.data?.free_model_daily_requests;
+        if(Number.isSafeInteger(daily?.limit)&&daily.limit>0&&Number.isSafeInteger(daily?.remaining)&&daily.remaining>=0&&daily.remaining<=daily.limit){
+          ceiling=daily.limit;remaining=daily.remaining;
+        }else console.warn("Quota monitor: no daily counters");
+      }else{console.warn("Quota monitor: key status",res.status);await res.body?.cancel()}
+    }catch{console.warn("Quota monitor: key check unavailable")}
+  }
+  const alerts=await db("rpc/lifeos_claim_quota_alerts",{method:"POST",signal:AbortSignal.timeout(5000),
+    body:JSON.stringify({p_limit:ceiling,p_remaining:remaining,p_checked:checked.toISOString()})});
+  const names:Record<string,string>={openrouter:"OpenRouter",groq_text:"Groq · متن",groq_voice:"Groq · ویس"};
+  for(const a of alerts||[]){
+    if(!names[a.provider]||!/^[1-9]\d*$/.test(a.dest)||!(a.ceiling>0&&a.remaining>=0&&a.remaining*100<=a.ceiling*15))continue;
+    const fa=(n:number)=>n.toLocaleString("fa-IR",{maximumFractionDigits:2});
+    const text=["🟠 هشدار سهمیهٔ LIFEOS",names[a.provider],"",
+      a.remaining===0?"سهمیهٔ روزانه تمام شد.":"فقط "+fa(100*a.remaining/a.ceiling)+"٪ از سهمیهٔ روزانه باقی مانده.",
+      "باقی‌مانده: "+fa(a.remaining)+" از "+fa(a.ceiling)+" درخواست",
+      "مصرف‌شده: "+fa(a.ceiling-a.remaining)+" درخواست","","جزئیات در پروفایل ← پنل مدیریت ← سهمیهٔ سرویس‌ها"].join("\n");
+    try{
+      const res=await fetch("https://api.telegram.org/bot"+BOT_TOKEN+"/sendMessage",{
+        method:"POST",headers:{"Content-Type":"application/json"},redirect:"error",signal:AbortSignal.timeout(6500),
+        body:JSON.stringify({chat_id:a.dest,text,protect_content:true})
+      });
+      if(!res.ok||!(await res.json()).ok){console.warn("Quota monitor: Telegram delivery failed",res.status);continue}
+      await db("rpc/lifeos_finish_quota_alert",{method:"POST",signal:AbortSignal.timeout(5000),body:JSON.stringify({p_ticket:a.ticket})});
+    }catch{console.warn("Quota monitor: delivery or confirmation unavailable")}
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
   if (!SUPABASE_URL || !SERVICE_KEY) return json({ error: "Supabase configuration is incomplete" }, 500);
 
   const token = req.headers.get("x-lifeos-cron-token") ?? "";
   if (!token || !(await validateCronToken(token))) return json({ error: "Unauthorized" }, 401);
+  const monitor=notifyOwnerQuotas().catch(()=>console.warn("Quota monitor unavailable"));
+  const runtime=(globalThis as any).EdgeRuntime;
+  if(runtime?.waitUntil)runtime.waitUntil(monitor);
+  else await monitor;
 
   try {
     const now = new Date().toISOString();
