@@ -75,12 +75,98 @@ const nameInput = document.getElementById("authName");
 let saveTimer;
 const emptyDashboard = () => ({ tasks: [], notes: [], events: [], reminders: [], activity: [] });
 
+const appleDevice=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const homeApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+async function pushCall(action,subscription){
+  const {data,error}=await supabase.functions.invoke('lifeos-push',{body:{action,subscription:subscription?.toJSON()}});
+  if(error||!data)throw Error('push');
+  return data;
+}
+async function removeApplePush(){
+  if(!appleDevice||!homeApp()||!('serviceWorker' in navigator))return;
+  const reg=await navigator.serviceWorker.getRegistration();
+  const sub=await reg?.pushManager?.getSubscription();
+  if(sub)await sub.unsubscribe();
+  const notes=await reg?.getNotifications?.();
+  notes?.forEach(n=>n.close());
+}
+window.bindApplePush=async box=>{
+  if(!box||!appleDevice)return;
+  const uid=window.lifeosUser?.id,valid=()=>uid&&box.isConnected&&uid===window.lifeosUser?.id;
+  if(!homeApp()){
+    box.innerHTML='<p>برای دریافت اعلان در آیفون، LIFEOS را با Safari به صفحهٔ اصلی اضافه کن و از آیکون آن باز کن.</p><a class="btn btn-ghost" href="./ios/">راهنمای نصب آیفون</a>';
+    return;
+  }
+  if(!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window)){
+    box.textContent='اعلان وب به iOS یا iPadOS نسخهٔ ۱۶.۴ یا جدیدتر و نصب روی صفحهٔ اصلی نیاز دارد.';return;
+  }
+  box.innerHTML='<p class="note-small">اعلان رویداد و یادآور در زمان ثبت‌شده، حتی وقتی برنامه بسته است. برای دریافت اعلان، اتصال اینترنت و همگام‌سازی برنامه لازم است.</p><p role="status">بررسی وضعیت اعلان…</p><div class="form-actions" style="flex-wrap:wrap"></div>';
+  const msg=box.querySelector('[role=status]'),buttons=box.querySelector('.form-actions');
+  let reg,keyBytes;
+  function button(label,fn,primary=false){
+    const b=document.createElement('button');b.type='button';b.className='btn '+(primary?'btn-primary':'btn-ghost');b.textContent=label;buttons.append(b);
+    b.onclick=async()=>{
+      if(!valid())return;
+      [...buttons.children].forEach(x=>x.disabled=true);
+      try{await fn()}catch{if(valid())failed()}
+      finally{[...buttons.children].forEach(x=>x.disabled=false)}
+    };
+  }
+  function failed(){
+    if(Notification.permission==='denied')return blocked();
+    buttons.replaceChildren();msg.textContent='ارتباط با سرویس اعلان برقرار نشد. اینترنت را بررسی کن.';
+    button('تلاش دوباره',()=>window.bindApplePush(box));
+  }
+  function blocked(){
+    buttons.replaceChildren();msg.textContent='در تنظیمات آیفون به Notifications ← LIFEOS برو و Allow Notifications را روشن کن.';
+    button('بررسی دوباره',()=>window.bindApplePush(box));
+  }
+  function display(on){
+    if(!valid())return;
+    buttons.replaceChildren();
+    if(Notification.permission==='denied')return blocked();
+    msg.textContent=on?'اعلان رویدادها و یادآورها روی این دستگاه فعال است.':'اعلان روی این دستگاه غیرفعال است.';
+    if(!on){
+      button('فعال کردن اعلان آیفون',async()=>{
+        const permit=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+        if(!valid())return;
+        if(permit!=='granted')return display(false);
+        msg.textContent='در حال فعال‌سازی…';
+        const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes});
+        if(!valid())return;
+        const result=await pushCall('enable',sub);display(result.enabled);
+      },true);
+      return;
+    }
+    button('آزمایش اعلان',async()=>{
+      msg.textContent='در حال ارسال اعلان آزمایشی…';
+      const r=await pushCall('test');
+      if(r.expired||r.missing)return display(false);
+      msg.textContent=r.sent?'درخواست ارسال پذیرفته شد. اعلان‌های آیفون را بررسی کن.':r.wait?'برای آزمایش دوباره ۳۰ ثانیه صبر کن.':'ارسال موفق نبود. دوباره تلاش کن.';
+    },true);
+    button('غیرفعال کردن',async()=>{
+      await pushCall('disable');await removeApplePush().catch(()=>{});display(false);
+    });
+  }
+  try{
+    if(Notification.permission==='denied')return blocked();
+    const [registration,key]=await Promise.all([Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,12000))]),pushCall('key')]);
+    reg=registration;
+    keyBytes=Uint8Array.from(atob(key.publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    const sub=await reg.pushManager.getSubscription();
+    if(!valid())return;
+    const on=sub&&Notification.permission==='granted'&&(await pushCall('status',sub)).enabled;
+    if(!on&&sub&&valid())await sub.unsubscribe();
+    display(!!on);
+  }catch{if(valid())failed()}
+};
 window.lifeosSignOut = async () => {
   if(state?.pending){
     if(!navigator.onLine)throw Error('برای خروج، ابتدا به اینترنت وصل شو تا تغییرات ذخیره شوند.');
     await flush(state);
     if(state?.pending)throw Error('هنوز تغییر ذخیره‌نشده داری.')
   }
+  await removeApplePush().catch(()=>{});
   const { error } = await supabase.auth.signOut({scope:'local'});
   if (error) {
     errorBox.textContent = error.message;
@@ -132,7 +218,7 @@ window.askOpenRouter = async (prompt, options = {}) => {
   const { data, error } = await supabase.functions.invoke("lifeos-ai", {
     body: { prompt, webSearch: options.webSearch === true, ...(options.stats?{kind:"daily_suggestion",stats:options.stats}:{}) },
   });
-  if (error || data?.error) throw new Error(data?.error || error?.message || "ارتباط با دستیار برقرار نشد.");
+  if (error || data?.error) throw new Error(data?.error || error?.message || "ارتباط با OpenRouter برقرار نشد.");
   return { answer: data.answer, model:data.model, sources: Array.isArray(data.sources) ? data.sources : [] };
 };
 
@@ -410,7 +496,7 @@ form.addEventListener("submit", async (event) => {
     }
   } catch (err) {
     errorBox.textContent = /email rate limit exceeded/i.test(err.message)
-      ? "محدودیت موقت ارسال ایمیل فعال است؛ کمی بعد دوباره تلاش کن."
+      ? "محدودیت موقت ارسال ایمیل Supabase فعال است؛ کمی بعد دوباره تلاش کن."
       : err.message;
   } finally {
     buttons.forEach((button) => { button.disabled = false; });

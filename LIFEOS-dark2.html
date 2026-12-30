@@ -1136,7 +1136,7 @@ window.addEventListener('message',e=>{
 });
 function phoneControls(){
   const enabled=alertStatus.startsWith('on '),exact=alertStatus.endsWith(' exact');
-  return !alertPort?'<p>برای تنظیم اعلان گوشی از نسخهٔ اندروید LIFEOS+ استفاده کن.</p>':
+  return !alertPort?'<p>اعلان گوشی در نسخهٔ اندروید یا وب‌اپ نصب‌شدهٔ آیفون فعال می‌شود.</p>':
     '<p class="note-small">'+(enabled?'اجازهٔ اعلان گوشی فعال است.':'اجازهٔ اعلان را در تنظیمات گوشی فعال کن.')+' '+(exact?'':'بدون دسترسی به زنگ‌ها و یادآورها ممکن است اعلان دیر برسد.')+'</p><button class="btn btn-ghost" data-phone="test">'+(enabled?'آزمایش اعلان':'فعال کردن اعلان')+'</button> '+(exact?'':'<button class="btn btn-ghost" data-phone="exact">تنظیم زمان دقیق</button>')
 }
 function phoneCard(){
@@ -1167,7 +1167,8 @@ function bindNotifications(){
     const phone=panel.dataset.channel==='phone',slot=panel.querySelector('.notify-slot');
     let ready=false;
     async function init(){
-      if(ready||!uid||(phone&&!alertPort))return;
+      if(ready||!uid)return;
+      if(phone&&!alertPort){ready=true;await window.bindApplePush?.(panel.querySelector('#osAlerts'));return}
       ready=true;slot.textContent='در حال دریافت تنظیمات…';
       let p;
       try{
@@ -1953,7 +1954,8 @@ function aboutPage(){
  <h4>محدودیت استفاده</h4>سهمیهٔ هر حساب حداکثر ۵ درخواست در دقیقه و ۳۰ درخواست در روز است. این سهمیه میان اپلیکیشن و ربات تلگرام مشترک است.
  <p>پاسخ‌های هوش مصنوعی ممکن است اشتباه باشند. برای تصمیم‌های مهم، اطلاعات را از منابع معتبر بررسی کن.</p>`)+
  section('bell','اعلان‌ها و یادآوری‌ها',`
- <h4>اعلان گوشی</h4>در نسخهٔ اندروید با فعال کردن اعلان‌ها می‌توانی هنگام رسیدن زمان رویدادها و یادآورها، حتی زمانی که برنامه بسته است، اعلان دریافت کنی.
+ <h4>اعلان آیفون</h4>در iOS ۱۶.۴ یا جدیدتر، LIFEOS را از صفحهٔ اصلی باز کن. در پروفایل، «مدیریت اعلان‌ها» و بعد «گوشی» را بزن. «فعال کردن اعلان آیفون» را انتخاب کن، اجازه بده و «آزمایش اعلان» را بزن. برای رویدادها و یادآورهای زمان‌دار و همگام‌شده، حتی وقتی برنامه بسته است، با اینترنت اعلان می‌گیری. حالت تمرکز و تنظیمات دستگاه ممکن است نمایش اعلان را به تأخیر بیندازد.
+ <h4>اعلان اندروید</h4>در نسخهٔ اندروید با فعال کردن اعلان‌ها می‌توانی هنگام رسیدن زمان رویدادها و یادآورها، حتی زمانی که برنامه بسته است، اعلان دریافت کنی.
  <ul><li>اجازهٔ ارسال اعلان و دسترسی زنگ‌ها و یادآورهای دقیق را فعال کن.</li><li>محدودیت فعالیت پس‌زمینه را در صورت نیاز بررسی کن.</li><li>ساعت و منطقهٔ زمانی گوشی را به‌درستی تنظیم کن.</li></ul>
  <p>از بخش تنظیمات می‌توانی ارسال اعلان را آزمایش کنی.</p>
  <h4>اعلان تلگرام</h4>پس از اتصال حساب تلگرام، پیام رویدادها و یادآورهای زمان‌دار از طریق ربات نیز برایت ارسال می‌شود. برای دریافت این پیام‌ها به اینترنت نیاز داری.
@@ -3294,7 +3296,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
   navigator.serviceWorker.register('./lifeos-sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>console.warn('Offline startup unavailable'));
 }
 </script>
-<script type="module" src="./supabase-app.js?offline=1&stats=3"></script>
+<script type="module" src="./supabase-app.js?offline=1&stats=3&push=1"></script>
 </body>
 </html>
 
