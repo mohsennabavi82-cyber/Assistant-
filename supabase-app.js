@@ -3,6 +3,43 @@ const {createClient}=globalThis.supabase;
 import { supabaseUrl, supabasePublishableKey } from "./supabase-config.js";
 
 const supabase = createClient(supabaseUrl, supabasePublishableKey);
+let ownerSession=null,visitAt=0,visitPending=null;
+function resetPanel(){
+  ownerSession=null;visitAt=0;visitPending=null;
+  document.getElementById('ownerEntry')?.remove();
+  const panel=document.getElementById('ownerPanel');
+  if(panel){panel.close();panel.remove()}
+}
+async function recordVisit(){
+  const uid=state?.id,epoch=generation;
+  if(!uid||uid!==window.lifeosUser?.id||document.hidden||!navigator.onLine||visitPending||Date.now()-visitAt<600000)return;
+  visitAt=Date.now();
+  const req={};visitPending=req;
+  try{
+    const {data:owner,error}=await supabase.rpc('lifeos_app_visit');
+    if(epoch!==generation||uid!==state?.id||req!==visitPending)return;
+    if(error)throw error;
+    ownerSession=owner===true?uid:null;
+    if(!ownerSession)document.getElementById('ownerPanel')?.close();
+    window.mountOwnerEntry?.();
+  }catch{if(epoch===generation)visitAt=Date.now()-540000}
+  finally{if(visitPending===req)visitPending=null}
+}
+window.mayViewStats=()=>Boolean(ownerSession&&ownerSession===state?.id&&ownerSession===window.lifeosUser?.id&&navigator.onLine);
+window.readOwnerStats=async()=>{
+  const epoch=generation;
+  if(!window.mayViewStats())throw Error('session');
+  const {data,error,status}=await supabase.rpc('lifeos_owner_stats');
+  if(epoch!==generation||!window.mayViewStats())throw Error('session');
+  if(status===403||status===401)resetPanel();
+  if(error||!data)throw Error('stats');
+  return data;
+};
+window.addEventListener('offline',resetPanel);
+window.addEventListener('online',recordVisit);
+document.addEventListener('visibilitychange',recordVisit);
+document.addEventListener('pointerdown',recordVisit,{passive:true});
+document.addEventListener('keydown',recordVisit);
 window.lifeosTelegramPrefs=async(uid,values)=>{
   if(!uid||window.lifeosUser?.id!==uid)throw Error('session');
   const table=supabase.from('lifeos_telegram_preferences');
@@ -258,6 +295,7 @@ async function loadUser(user) {
   const ticket=++generation;
   if(state&&!state.pending){try{localStorage.removeItem(key(state.id))}catch{}}
   state=null;clearTimeout(saveTimer);clearTimeout(retryTimer);notice(null);
+  resetPanel();
   window.lifeosUser = user;
   if (!user) {
     window.lifePhase('login');
@@ -305,6 +343,7 @@ async function loadUser(user) {
     gate.hidden = true;
     if (app) app.style.visibility = "visible";
     window.lifePhase('ready');
+    setTimeout(recordVisit,0);
     byId('authPassword').value='';
   } catch (err) {
     if(ticket!==generation)return;
