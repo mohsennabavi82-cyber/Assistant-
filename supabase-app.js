@@ -90,9 +90,54 @@ async function removeApplePush(){
   const notes=await reg?.getNotifications?.();
   notes?.forEach(n=>n.close());
 }
+const iphoneOnly=/iPhone/i.test(navigator.userAgent)&&!/Android/i.test(navigator.userAgent);
+if(iphoneOnly){
+  const style=document.createElement('style');
+  style.textContent=`
+  #iphoneWelcome{margin:auto;inset:0;padding:24px 18px;max-width:390px;text-align:center;max-height:88dvh;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#393578,transparent 58%),linear-gradient(148deg,#191d4e,#0c1031);color:#f3f5ff}
+  #iphoneWelcome::backdrop{background:#030621c9;backdrop-filter:blur(6px)}
+  #iphoneWelcome h2{font-size:20px;margin:12px 0}
+  #iphoneWelcome .iphone-bell{display:grid;place-items:center;margin:auto;width:64px;height:64px;background:linear-gradient(135deg,#40569c,#613fc7);border:1px solid #939dff75;border-radius:22px;box-shadow:0 6px 25px #735aff50}
+  #iphoneWelcome .later{margin-top:14px;width:100%;color:#d5dcff}
+  #iphoneWelcome small{display:block;color:#aabbe1;margin-top:12px;line-height:1.9}
+  .iphone-push [role=status]{border:1px solid #81baff38;border-radius:15px;background:#627bff14;padding:12px;margin:12px 0;color:#aedfff;font-size:13px;line-height:1.9}
+  .iphone-push[data-mode=on] [role=status]{background:#55e3c00d;color:#81f1d2;border-color:#55e3c04a}
+  .iphone-push[data-mode=warn] [role=status]{color:#ffcf9f;border-color:#ffc18645;background:#ffb0660b}
+  .iphone-push .form-actions{display:grid;grid-template-columns:1fr;gap:8px}
+  .iphone-push .btn{width:100%;justify-content:center}
+  .iphone-push .note-small{color:#c3caeb;line-height:1.85}
+  `;
+  document.head.append(style);
+  const review=()=>{
+    const el=document.querySelector('#osAlerts.iphone-push');
+    if(el&&el.closest('details')?.open&&!el.querySelector('button:disabled')&&!document.hidden)void window.bindApplePush(el);
+  };
+  document.addEventListener('visibilitychange',review);window.addEventListener('online',review);window.addEventListener('offline',review);
+}
+async function welcomeIphone(){
+  const uid=window.lifeosUser?.id;
+  if(!iphoneOnly||!uid||!homeApp()||document.hidden||!navigator.onLine||!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))return;
+  const seen='lifeos:iphone-intro:'+uid;
+  try{if(localStorage.getItem(seen))return}catch{}
+  if(Notification.permission!=='default'||document.querySelector('dialog[open]'))return;
+  const d=document.createElement('dialog');d.className='modal';d.id='iphoneWelcome';d.setAttribute('aria-labelledby','iphoneWelcomeTitle');
+  d.innerHTML='<div class="iphone-bell"><svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="#adf4ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20q2 3 4 0"/><circle cx="18" cy="5" r="3" fill="#ffb772" stroke="#4b439d"/></svg></div><h2 id="iphoneWelcomeTitle">به‌موقع باخبر شو</h2><div class="iphone-push"></div><button type="button" class="btn btn-ghost later">فعلاً نه</button><small>بعداً از پروفایل ← مدیریت اعلان‌ها ← گوشی می‌توانی این گزینه را تغییر بدهی.</small>';
+  d.querySelector('.later').onclick=()=>d.close();
+  d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+  try{localStorage.setItem(seen,'1')}catch{}
+  await window.bindApplePush(d.querySelector('.iphone-push'));
+}
 window.bindApplePush=async box=>{
+  if(iphoneOnly&&box){
+    box.classList.add('iphone-push');
+    box.dataset.mode='check';
+    if(homeApp()&&!navigator.onLine){
+      box.dataset.mode='warn';box.innerHTML='<p role="status">اینترنت قطع است. بعد از اتصال، وضعیت اعلان را دوباره بررسی می‌کنیم.</p>';return;
+    }
+  }
   if(!box||!appleDevice)return;
-  const uid=window.lifeosUser?.id,valid=()=>uid&&box.isConnected&&uid===window.lifeosUser?.id;
+  const seq=box._check=(box._check||0)+1;
+  const uid=window.lifeosUser?.id,valid=()=>uid&&box.isConnected&&uid===window.lifeosUser?.id&&seq===box._check;
   if(!homeApp()){
     box.innerHTML='<p>برای دریافت اعلان در آیفون، LIFEOS را با Safari به صفحهٔ اصلی اضافه کن و از آیکون آن باز کن.</p><a class="btn btn-ghost" href="./ios/">راهنمای نصب آیفون</a>';
     return;
@@ -102,6 +147,11 @@ window.bindApplePush=async box=>{
   }
   box.innerHTML='<p class="note-small">اعلان رویداد و یادآور در زمان ثبت‌شده، حتی وقتی برنامه بسته است. برای دریافت اعلان، اتصال اینترنت و همگام‌سازی برنامه لازم است.</p><p role="status">بررسی وضعیت اعلان…</p><div class="form-actions" style="flex-wrap:wrap"></div>';
   const msg=box.querySelector('[role=status]'),buttons=box.querySelector('.form-actions');
+  const popup=box.closest('#iphoneWelcome');
+  const later=popup?.querySelector('.later');
+  if(iphoneOnly){
+    box.querySelector('.note-small').textContent=popup?'حتی وقتی LIFEOS بسته است، یادآورها و رویدادهای همگام‌شده را با اتصال اینترنت روی آیفونت دریافت کن.':'برای دریافت به‌موقع، آیفون باید به اینترنت وصل باشد و برنامه‌هایت همگام شده باشند.';
+  }
   let reg,keyBytes;
   function button(label,fn,primary=false){
     const b=document.createElement('button');b.type='button';b.className='btn '+(primary?'btn-primary':'btn-ghost');b.textContent=label;buttons.append(b);
@@ -114,11 +164,16 @@ window.bindApplePush=async box=>{
   }
   function failed(){
     if(Notification.permission==='denied')return blocked();
+    if(iphoneOnly)box.dataset.mode='warn';
     buttons.replaceChildren();msg.textContent='ارتباط با سرویس اعلان برقرار نشد. اینترنت را بررسی کن.';
     button('تلاش دوباره',()=>window.bindApplePush(box));
   }
   function blocked(){
     buttons.replaceChildren();msg.textContent='در تنظیمات آیفون به Notifications ← LIFEOS برو و Allow Notifications را روشن کن.';
+    if(iphoneOnly){
+      box.dataset.mode='warn';
+      msg.innerHTML='مجوز اعلان در آیفون بسته است. در تنظیمات گوشی مسیر <bdi>Settings → Notifications → LIFEOS</bdi> را باز کن و <bdi>Allow Notifications</bdi> را روشن کن.';
+    }
     button('بررسی دوباره',()=>window.bindApplePush(box));
   }
   function display(on){
@@ -126,8 +181,13 @@ window.bindApplePush=async box=>{
     buttons.replaceChildren();
     if(Notification.permission==='denied')return blocked();
     msg.textContent=on?'اعلان رویدادها و یادآورها روی این دستگاه فعال است.':'اعلان روی این دستگاه غیرفعال است.';
+    if(iphoneOnly){
+      box.dataset.mode=on?'on':'off';
+      msg.textContent=on?'✓ اعلان‌ها فعال‌اند. اگر پیامی نمی‌بینی، تنظیمات Focus و نمایش اعلان روی صفحهٔ قفل را بررسی کن.':Notification.permission==='granted'?'مجوز آیفون روشن است، اما این دستگاه هنوز به اعلان‌های حسابت وصل نیست. برای اتصال دوباره دکمهٔ زیر را بزن.':'هنوز اجازهٔ اعلان نداده‌ای. دکمهٔ زیر را بزن و در پیام آیفون گزینهٔ Allow را انتخاب کن.';
+      if(later)later.textContent=on?'تمام':'فعلاً نه';
+    }
     if(!on){
-      button('فعال کردن اعلان آیفون',async()=>{
+      button(iphoneOnly?'فعال کردن اعلان‌ها':'فعال کردن اعلان آیفون',async()=>{
         const permit=Notification.permission==='granted'?'granted':await Notification.requestPermission();
         if(!valid())return;
         if(permit!=='granted')return display(false);
@@ -144,6 +204,7 @@ window.bindApplePush=async box=>{
       if(r.expired||r.missing)return display(false);
       msg.textContent=r.sent?'درخواست ارسال پذیرفته شد. اعلان‌های آیفون را بررسی کن.':r.wait?'برای آزمایش دوباره ۳۰ ثانیه صبر کن.':'ارسال موفق نبود. دوباره تلاش کن.';
     },true);
+    if(popup)return;
     button('غیرفعال کردن',async()=>{
       await pushCall('disable');await removeApplePush().catch(()=>{});display(false);
     });
@@ -156,7 +217,7 @@ window.bindApplePush=async box=>{
     const sub=await reg.pushManager.getSubscription();
     if(!valid())return;
     const on=sub&&Notification.permission==='granted'&&(await pushCall('status',sub)).enabled;
-    if(!on&&sub&&valid())await sub.unsubscribe();
+    if(!on&&sub&&valid()&&!iphoneOnly)await sub.unsubscribe();
     display(!!on);
   }catch{if(valid())failed()}
 };
@@ -440,6 +501,7 @@ async function loadUser(user) {
     gate.hidden = true;
     if (app) app.style.visibility = "visible";
     window.lifePhase('ready');
+    if(iphoneOnly)setTimeout(()=>{if(ticket===generation)void welcomeIphone()},550);
     setTimeout(recordVisit,0);
     byId('authPassword').value='';
   } catch (err) {

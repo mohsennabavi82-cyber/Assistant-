@@ -34,4 +34,61 @@ document.getElementById('copy').onclick=async function(){
  const link=new URL('./',location.href).href;
  try{await navigator.clipboard.writeText(link);this.textContent='لینک کپی شد ✓'}catch{prompt('لینک نصب را کپی کن',link)}
 };
-</script></body></html>
+</script>
+<script>
+if(/iPhone/i.test(navigator.userAgent)&&!/Android/i.test(navigator.userAgent)){
+ const style=document.createElement('style');
+ style.textContent=`
+ main>ol,main>p{display:none}
+ main>img{width:64px;height:64px;border-radius:18px}
+ h1{font-size:21px}
+ .how{padding:16px;border:1px solid #878cff49;border-radius:24px;background:linear-gradient(148deg,#27285b,#111533);box-shadow:0 12px 40px #0002;margin:14px 0}
+ .how h2{font-size:17px;margin:9px 0 4px}
+ .how p{font-size:14px;min-height:77px}
+ .how figure{height:166px;display:grid;place-items:center;margin:14px 0;background:radial-gradient(ellipse at 70% 80%,#3b4183,#0a0e2d);border-radius:17px;padding:12px;direction:ltr}
+ .how svg{height:23px;width:23px;vertical-align:middle}
+ .how .pic{width:min(100%,274px);font:500 14px/1.5 -apple-system,Arial,sans-serif;color:#f5f7ff}
+ .pic div{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:8px 10px;border-radius:12px;background:#282c4c}
+ .pic img{border-radius:9px;box-shadow:none}
+ .pic .glow{color:#7eeaff;box-shadow:0 0 0 2px #59def8,0 0 18px #3cd9ff3a;background:#133e61}
+ .pic div+div{margin-top:8px}
+ .pic span,.pic b{padding:3px 6px;border-radius:8px}
+ .pic .toggle{background:#33cb79;border-radius:20px;padding:3px 3px 3px 18px}
+ .pic .toggle:after{content:'';display:block;width:17px;height:17px;border-radius:50%;background:white}
+ .how .track,.how .buttons{display:flex;gap:8px;align-items:center}
+ .how .track i{height:4px;width:auto;flex:1;background:#ffffff20}
+ .how .track i.lit{background:linear-gradient(90deg,#7a68ff,#43dcff)}
+ .how .buttons button{background:linear-gradient(110deg,#5b4be5,#8354ef);font-weight:bold;font-size:15px}
+ .how #prev{background:none;width:36%}
+ .how #prev[hidden]{display:none}
+ main>a{background:#ffffff08;font-size:14px}
+ main>#copy{color:#9fe5ff;border:0;background:none;margin:0}
+ main>small{margin-top:4px}
+ `;
+ document.head.append(style);
+ const box=document.createElement('section');box.className='how';
+ document.querySelector('ol').after(box);
+ const icon=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>';
+ const share=icon('M12 15V2m-4 4 4-4 4 4M7 10H4v12h16V10h-3');
+ const plus=icon('M12 7v10M7 12h10M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3Z');
+ const logo='<img src="../apple-touch-icon.png" width="36" height="36" alt="">';
+ const slides=[
+ ['از Safari شروع کن','اگر لینک را داخل تلگرام یا پیام‌رسان باز کرده‌ای، «کپی لینک نصب آیفون» را بزن و لینک را در Safari باز کن.','<div style="justify-content:center">'+logo+' LIFEOS</div><div class="glow"><b>ᴀA</b>Safari<span>↻</span></div>'],
+ ['منوی اشتراک‌گذاری را باز کن','در Safari روی علامت <bdi>Share</bdi> بزن. اگر پیدایش نمی‌کنی، اول منوی سه‌نقطه را باز کن.','<div><b>ᴀA</b> LIFEOS <span>↻</span></div><div><span>‹</span><span>›</span><b class="glow">'+share+' Share</b><span>•••</span></div>'],
+ ['به صفحهٔ اصلی اضافه کن','در فهرست پایین برو و <bdi>Add to Home Screen</bdi> را بزن. اگر نبود، از انتهای فهرست و گزینهٔ <bdi>Edit Actions</bdi> اضافه‌اش کن.','<div>Copy <span>▢</span></div><div class="glow">Add to Home Screen '+plus+'</div><div>Edit Actions…</div>'],
+ ['نصب را تأیید کن','اگر گزینهٔ <bdi>Open as Web App</bdi> را می‌بینی، روشنش کن. سپس بالای صفحه روی <bdi>Add</bdi> بزن.','<div><span>Cancel</span><b class="glow">Add</b></div><div style="justify-content:start">'+logo+' LIFEOS</div><div>Open as Web App <i class="toggle"></i></div>'],
+ ['اعلان‌ها را روشن کن','آیکون LIFEOS را از صفحهٔ اصلی باز کن و وارد حسابت شو. «فعال کردن اعلان‌ها» را بزن و در پیام آیفون <bdi>Allow</bdi> را انتخاب کن.','<div style="justify-content:center">'+logo+' LIFEOS</div><div><span>Don’t Allow</span><b class="glow">Allow</b></div>']
+ ];
+ box.innerHTML='<div class="track"></div><div aria-live="polite"><figure aria-hidden="true"><div class="pic"></div></figure><strong></strong><h2></h2><p></p></div><div class="buttons"><button id="prev">قبلی</button><button id="next"></button></div>';
+ const el=s=>box.querySelector(s);let i=0;
+ function render(){
+  const [title,text,image]=slides[i];el('.pic').innerHTML=image;el('h2').textContent=title;el('p').innerHTML=text;
+  el('strong').textContent='مرحلهٔ '+(i+1).toLocaleString('fa-IR')+' از ۵';
+  el('.track').innerHTML=slides.map((_,j)=>'<i class="'+(j<=i?'lit':'')+'"></i>').join('');
+  el('#prev').hidden=!i;el('#next').textContent=i===4?'مرور دوبارهٔ راهنما':'مرحلهٔ بعد';
+ }
+ el('#prev').onclick=()=>{i=Math.max(0,i-1);render()};
+ el('#next').onclick=()=>{i=(i+1)%5;render()};render();
+}
+</script>
+</body></html>
