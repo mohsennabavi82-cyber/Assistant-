@@ -183,7 +183,7 @@ async function sendDashboardButton(chatId: number) {
 async function answerWithOpenRouter(userId:string, prompt: string, forceWebSearch = false) {
   if(!await db("rpc/lifeos_ai_allow",{method:"POST",body:JSON.stringify({p_user:userId})}))return "سقف استفاده از هوش مصنوعی ۵ درخواست در دقیقه و ۳۰ درخواست در روز است. بعداً دوباره امتحان کن.";
   const apiKey = Deno.env.get("OPENROUTER_API_KEY");
-  if (!apiKey) return "پاسخ هوشمند هنوز تنظیم نشده است. کلید OpenRouter را در Supabase Secrets اضافه کن.";
+  const backupKey=Deno.env.get("GROQ_API_KEY")?.trim();
   const webSearch = forceWebSearch || /امروز|الان|فعلی|جدیدترین|آخرین|اخبار|قیمت|آب.?و.?هوا|وضعیت|جست.?وجو|سرچ|تحقیق|هفته.?ی جاری|current|latest|today|news|price|weather|search|research/i.test(prompt);
   const requestBody: Record<string, unknown> = {
     model: "openrouter/free",
@@ -209,33 +209,54 @@ async function answerWithOpenRouter(userId:string, prompt: string, forceWebSearc
     }];
     requestBody.max_tool_calls = 1;
   }
-  const upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": "https://mohsennabavi82-cyber.github.io/Assistant-/",
-      "X-Title": "LIFEOS Telegram",
-    },
-    body: JSON.stringify(requestBody),
-  });
-  if (!upstream.ok) {
-    console.error("OpenRouter Telegram request failed", upstream.status);
-    return upstream.status === 429 ? "سهمیهٔ رایگان فعلاً پر شده؛ کمی بعد دوباره امتحان کن." : "فعلاً نتونستم پاسخ بگیرم؛ دوباره امتحان کن.";
+  let limited=false;
+  for(const backup of [false,true]){
+    const key=backup?backupKey:apiKey;
+    if(!key)continue;
+    const url=backup?"https://api.groq.com/openai/v1/chat/completions":"https://openrouter.ai/api/v1/chat/completions";
+    const body=backup?{
+      model:"openai/gpt-oss-120b",max_completion_tokens:webSearch?2700:1600,reasoning_effort:"low",temperature:0.35,
+      messages:(requestBody.messages as {role:string,content:string}[]).map(m=>m.role==="system"&&webSearch?
+        {...m,content:m.content.replace("openrouter:web_search","browser_search")+" فقط از یافته‌های واقعی وب استفاده کن. نشانی کامل https منابع را بنویس."}:m),
+      ...(webSearch?{tools:[{type:"browser_search"}]}:{})
+    }:requestBody;
+    try{
+      const upstream=await fetch(url,{
+        method:"POST",redirect:"error",signal:AbortSignal.timeout(backup?(webSearch?20000:13000):12000),
+        headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","X-Title":"LIFEOS Telegram"},
+        body:JSON.stringify(body)
+      });
+      if(!upstream.ok){
+        limited=limited||upstream.status===429;
+        console.warn("telegram ai status",backup,upstream.status);
+        await upstream.body?.cancel();continue;
+      }
+      const result=await upstream.json(),choice=result?.choices?.[0],message=choice?.message;
+      const raw=typeof message?.content==="string"?message.content.trim():"";
+      const answer=backup?raw.replace(/【\d+†[^】]*】/gu,"").replace(/\*\*([^*\n]+)\*\*/g,"$1").trim():raw;
+      if(!answer||choice?.finish_reason!=="stop"||/<think>|<analysis>/i.test(answer))continue;
+      const links=new Set<string>();
+      const add=(url:unknown)=>{
+        if(typeof url==="string"&&/^https?:\/\/[^\s<>]+$/i.test(url)&&url.length<500&&links.size<3)links.add(url);
+      };
+      for(const item of [message.annotations,message.citations,result.citations].flat()){
+        add(typeof item==="string"?item:item?.url_citation?.url??item?.url);
+      }
+      const tools=Array.isArray(message.executed_tools)?message.executed_tools:[];
+      for(const tool of tools)for(const r of Array.isArray(tool?.search_results?.results)?tool.search_results.results:[])add(r?.url);
+      if(webSearch&&!links.size){
+        if(!backup||tools.length)for(const url of answer.match(/https?:\/\/[^\s<>)\]]+/g)||[])add(url);
+        if(!links.size)continue;
+      }
+      const extra=[...links].filter(url=>!answer.includes(url));
+      const suffix=extra.length?"\n\nمنابع:\n"+extra.join("\n"):"";
+      if(answer.length+suffix.length>3900)continue;
+      console.info("telegram ai answered",backup?"groq":"openrouter",webSearch);
+      return answer+suffix;
+    }catch{console.warn("telegram ai unavailable",backup)}
   }
-  const result = await upstream.json();
-  const message = result?.choices?.[0]?.message;
-  const answer = message?.content;
-  if (typeof answer !== "string" || !answer.trim()) return "مدل فعلاً پاسخ متنی نداد؛ دوباره امتحان کن.";
-  const seen = new Set<string>();
-  const sources = (Array.isArray(message.annotations) ? message.annotations : [])
-    .filter((item: any) => item?.type === "url_citation" || item?.url_citation)
-    .map((item: any) => item?.url_citation ?? item)
-    .filter((item: any) => typeof item?.url === "string" && /^https?:\/\//i.test(item.url))
-    .filter((item: any) => !seen.has(item.url) && Boolean(seen.add(item.url)))
-    .map((item: any) => item.url as string);
-  const sourceList = sources.length ? "\n\nمنابع:\n" + sources.join("\n") : "";
-  return (answer.trim() + sourceList).slice(0, 3900);
+  if(webSearch)return "نتونستم نتیجهٔ جست‌وجوی زنده رو با منبع معتبر تأیید کنم. کمی بعد دوباره امتحان کن.";
+  return limited?"سهمیهٔ پاسخ‌گویی فعلاً پر شده؛ کمی بعد دوباره امتحان کن.":"فعلاً نتونستم پاسخ بگیرم؛ دوباره امتحان کن.";
 }
 
 function cleanCommand(text: string) {
